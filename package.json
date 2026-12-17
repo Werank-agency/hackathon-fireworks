@@ -9,19 +9,27 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@ai-sdk/fireworks": "^3.0.111",
+    "@ai-sdk/react": "^4.0.205",
     "@base-ui/react": "^1.9.0",
+    "ai": "^7.1.9",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "leaflet": "^1.9.4",
     "lucide-react": "^1.93.0",
     "motion": "^15.0.3",
     "next": "16.5.2",
+    "pocketbase": "^0.29.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-leaflet": "^5.0.0",
     "shadcn": "^4.24.1",
-    "tw-animate-css": "^1.5.0"
+    "tw-animate-css": "^1.5.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
+    "@types/leaflet": "^1.9.23",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

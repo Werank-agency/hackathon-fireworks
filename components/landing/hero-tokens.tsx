@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   CocktailSticker,
@@ -17,8 +17,12 @@ const BREAK_OPTIONS = [
   { word: "unwind", Sticker: PalmSticker },
 ] as const;
 
-const WORD_TRANSITION = { duration: 0.26, ease: [0.22, 1, 0.36, 1] as const };
-const STICKER_TRANSITION = { type: "spring" as const, stiffness: 420, damping: 22 };
+/** Word + sticker swap speed (snappy on purpose — the hero should feel alive immediately). */
+const WORD_TRANSITION = { duration: 0.18, ease: [0.22, 1, 0.36, 1] as const };
+const STICKER_TRANSITION = { type: "spring" as const, stiffness: 520, damping: 24 };
+/** First swap happens quickly after mount, then settles into a calm loop. */
+const FIRST_SWAP_MS = 750;
+const LOOP_MS = 2400;
 
 /**
  * Pill geometry, in em of the headline. The pill slab and sticker are centered
@@ -41,12 +45,16 @@ const TOKEN_PADDING = "pr-[0.34em] pl-[1.3em]";
 export function BreakToken() {
   const reduce = useReducedMotion() ?? false;
   const [index, setIndex] = useState(0);
+  const swapsRef = useRef(0);
 
   useEffect(() => {
     if (reduce) return;
     const id = window.setTimeout(
-      () => setIndex((i) => (i + 1) % BREAK_OPTIONS.length),
-      3600,
+      () => {
+        swapsRef.current += 1;
+        setIndex((i) => (i + 1) % BREAK_OPTIONS.length);
+      },
+      swapsRef.current === 0 ? FIRST_SWAP_MS : LOOP_MS,
     );
     return () => window.clearTimeout(id);
   }, [index, reduce]);
@@ -58,7 +66,10 @@ export function BreakToken() {
   return (
     <motion.button
       type="button"
-      onClick={() => setIndex((i) => (i + 1) % BREAK_OPTIONS.length)}
+      onClick={() => {
+        swapsRef.current += 1;
+        setIndex((i) => (i + 1) % BREAK_OPTIONS.length);
+      }}
       aria-label={`${current.word}. Show ${next.word}`}
       whileTap={reduce ? undefined : { scale: 0.95 }}
       className={`focus-ring group relative isolate inline-grid cursor-pointer grid-cols-1 items-center rounded-full align-baseline text-white ${TOKEN_PADDING}`}
@@ -131,7 +142,7 @@ export function DoableToken() {
           animate={
             reduce ? undefined : { rotate: [-10, -2, -10], scale: [1, 1.07, 1] }
           }
-          transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
           className={`inline-grid shrink-0 place-items-center ${STICKER_ART}`}
         >
           <PlaneSticker className="size-full drop-shadow-[0_0.03em_0.04em_rgb(0_0_0/0.25)]" />

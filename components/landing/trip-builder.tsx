@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { animate, useInView, useReducedMotion } from "motion/react";
-import { RotateCcw } from "lucide-react";
+import { Lightbulb, RotateCcw } from "lucide-react";
 import { BudgetPanel } from "@/components/landing/budget-panel";
 import { ChoicePanel } from "@/components/landing/choice-panel";
 import { PlanningLog } from "@/components/landing/planning-log";
@@ -46,6 +46,24 @@ const NONE_UNLOCKED: Record<PartKey, boolean> = {
   experiences: false,
 };
 
+/** How long the guided tooltip stays on each step before moving on by itself. */
+const STEP_AUTO_MS = 5600;
+
+const GUIDES: { target: string; text: string }[] = [
+  {
+    target: "budget",
+    text: "Drag the slider or tap a preset — the whole trip re-prices to match.",
+  },
+  {
+    target: "log",
+    text: "Watch the AI check flights, stays and experiences against your number.",
+  },
+  {
+    target: "choose",
+    text: "Open a category and swap any pick — anything over budget locks itself.",
+  },
+];
+
 function formatMoney(value: number) {
   return `$${value.toLocaleString("en-US")}`;
 }
@@ -66,6 +84,14 @@ export function TripBuilder() {
 
   const runIdRef = useRef(0);
   const startedRef = useRef(false);
+
+  /** Guided tour of the demo: cycles through the three columns. */
+  const [guideStep, setGuideStep] = useState(0);
+  const [guidePaused, setGuidePaused] = useState(false);
+  const [guideDismissed, setGuideDismissed] = useState(false);
+  const [anchorRects, setAnchorRects] = useState<
+    Record<string, { left: number; top: number; width: number; height: number }>
+  >({});
 
   /** Every price is derived from the budget, so changing it re-prices the whole trip. */
   const parts = useMemo(() => buildTripOptions(budget), [budget]);
@@ -263,17 +289,17 @@ export function TripBuilder() {
     setEntries([]);
     setBudget(450);
 
-    await wait(500);
+    await wait(220);
     if (!alive()) return;
 
     const budgetAnimation = animate(450, DEFAULT_BUDGET, {
-      duration: 1400,
+      duration: 900,
       ease: [0.32, 0.08, 0.24, 1],
       onUpdate: (latest) => {
         if (alive()) setBudget(Math.round(latest / 10) * 10);
       },
     });
-    await wait(1600);
+    await wait(1000);
     if (!alive()) {
       budgetAnimation.stop();
       return;
@@ -350,6 +376,55 @@ export function TripBuilder() {
     startedRef.current = true;
     void runDemo();
   }, [inView, reduce, runDemo]);
+
+  /** Track the three column anchors so the guide tooltip can point at them. */
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+
+    const measure = () => {
+      const rootRect = root.getBoundingClientRect();
+      const next: Record<
+        string,
+        { left: number; top: number; width: number; height: number }
+      > = {};
+      for (const guide of GUIDES) {
+        const el = root.querySelector<HTMLElement>(
+          `[data-guide="${guide.target}"]`,
+        );
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        next[guide.target] = {
+          left: rect.left - rootRect.left,
+          top: rect.top - rootRect.top,
+          width: rect.width,
+          height: rect.height,
+        };
+      }
+      setAnchorRects(next);
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure);
+    };
+  }, []);
+
+  /** Advance the guide on its own, unless paused, dismissed or scrolled away. */
+  useEffect(() => {
+    if (guideDismissed || guidePaused || !inView) return;
+    const id = window.setTimeout(
+      () => setGuideStep((step) => (step + 1) % GUIDES.length),
+      STEP_AUTO_MS,
+    );
+    return () => window.clearTimeout(id);
+  }, [guideStep, guidePaused, guideDismissed, inView]);
 
   const handleBudgetChange = (value: number) => {
     const runId = ++runIdRef.current;
@@ -444,69 +519,193 @@ export function TripBuilder() {
     setOpenPart((current) => (current === part ? null : part));
   };
 
+  const guide = GUIDES[guideStep];
+  const anchor = anchorRects[guide.target];
+
   return (
-    <div
-      ref={rootRef}
-      id="budget"
-      className="relative mt-10 w-full max-w-5xl scroll-mt-28 overflow-hidden rounded-2xl border border-white/10 bg-[#0a0a0b] text-left text-white"
-      aria-label="Interactive trip budget demo"
-    >
-      {/* Header strip */}
-      <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-3 sm:px-6">
-        <div className="flex items-center gap-2.5">
-          <span className="text-sm font-semibold tracking-tight text-white">
-            doable<span className="text-white/40">.</span>
-          </span>
-          <span className="h-3 w-px bg-white/15" aria-hidden="true" />
-          <span className="font-mono text-[10px] tracking-[0.12em] text-white/45 uppercase">
-            London → Lisbon · 5 nights
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={() => void runDemo()}
-          disabled={isPlaying}
-          className="focus-ring inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 font-mono text-[10px] tracking-[0.1em] text-white/50 uppercase transition-colors hover:text-white disabled:opacity-40"
-        >
-          <RotateCcw
+    <div className="relative mt-14 w-full max-w-5xl">
+      {/* Sticker callout — stuck on the corner of the demo */}
+      <div className="relative z-10 mb-[-14px] flex justify-center sm:mb-[-18px]">
+        <div className="sticker-float inline-flex items-center gap-2 rounded-full border-[3px] border-white bg-[#f2a93b] px-3.5 py-1.5 font-display text-[11px] font-bold tracking-[0.06em] text-ink uppercase shadow-[0_10px_24px_-10px_rgb(43_33_27/0.45),0_0_0_1px_rgb(43_33_27/0.08)] [--sticker-rotate:-3deg] sm:px-4 sm:py-2 sm:text-xs">
+          <svg
+            viewBox="0 0 64 64"
             aria-hidden="true"
-            className={cn("size-3", isPlaying && "animate-spin")}
-          />
-          {isPlaying ? "Playing" : "Replay"}
-        </button>
+            className="size-4 shrink-0 text-ink"
+          >
+            <path
+              d="M32 4c2.4 15 8.6 23.6 28 28-19.4 4.4-25.6 13-28 28-2.4-15-8.6-23.6-28-28 19.4-4.4 25.6-13 28-28Z"
+              fill="currentColor"
+            />
+          </svg>
+          Test the demo yourself
+          <svg
+            viewBox="0 0 64 64"
+            aria-hidden="true"
+            className="size-3 shrink-0 text-terracotta"
+          >
+            <path
+              d="M32 4c2.4 15 8.6 23.6 28 28-19.4 4.4-25.6 13-28 28-2.4-15-8.6-23.6-28-28 19.4-4.4 25.6-13 28-28Z"
+              fill="currentColor"
+            />
+          </svg>
+        </div>
       </div>
 
-      {/* Three columns — fixed height on desktop, options accordion inside */}
-      <div className="grid divide-y divide-white/10 lg:h-[34.5rem] lg:grid-cols-[0.82fr_1.02fr_1.16fr] lg:divide-x lg:divide-y-0">
-        <BudgetPanel
-          budget={budget}
-          total={total}
-          active={phase === "budget"}
-          onBudgetChange={handleBudgetChange}
-          partsSpent={partsSpent}
-        />
+      <div
+        ref={rootRef}
+        id="budget"
+        className="relative w-full scroll-mt-28 overflow-hidden rounded-2xl border border-white/10 bg-[#0a0a0b] text-left text-white"
+        aria-label="Interactive trip budget demo"
+      >
+        {/* Header strip */}
+        <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-3 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <span className="text-sm font-semibold tracking-tight text-white">
+              doable<span className="text-white/40">.</span>
+            </span>
+            <span className="h-3 w-px bg-white/15" aria-hidden="true" />
+            <span className="font-mono text-[10px] tracking-[0.12em] text-white/45 uppercase">
+              London → Lisbon · 5 nights
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void runDemo()}
+              disabled={isPlaying}
+              className="focus-ring inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 font-mono text-[10px] tracking-[0.1em] text-white/50 uppercase transition-colors hover:text-white disabled:opacity-40"
+            >
+              <RotateCcw
+                aria-hidden="true"
+                className={cn("size-3", isPlaying && "animate-spin")}
+              />
+              {isPlaying ? "Playing" : "Replay"}
+            </button>
+          </div>
+        </div>
 
-        <PlanningLog
-          phase={phase}
-          entries={entries}
-          budget={budget}
-          total={total}
-          remaining={remaining}
-          reduce={Boolean(reduce)}
-        />
+        {/* Three columns — fixed height on desktop, options accordion inside */}
+        <div className="grid divide-y divide-white/10 lg:h-[34.5rem] lg:grid-cols-[0.82fr_1.02fr_1.16fr] lg:divide-x lg:divide-y-0">
+          <div
+            data-guide="budget"
+            className="relative"
+            onMouseEnter={() => {
+              setGuideStep(0);
+              setGuidePaused(true);
+            }}
+            onMouseLeave={() => setGuidePaused(false)}
+          >
+            <BudgetPanel
+              budget={budget}
+              total={total}
+              active={phase === "budget"}
+              onBudgetChange={handleBudgetChange}
+              partsSpent={partsSpent}
+            />
+          </div>
 
-        <ChoicePanel
-          budget={budget}
-          total={total}
-          remaining={remaining}
-          parts={parts}
-          selections={selections}
-          unlocked={unlocked}
-          openPart={openPart}
-          onTogglePart={handleTogglePart}
-          onSelect={handleSelect}
-          committedFor={committedFor}
-        />
+          <div
+            data-guide="log"
+            className="relative"
+            onMouseEnter={() => {
+              setGuideStep(1);
+              setGuidePaused(true);
+            }}
+            onMouseLeave={() => setGuidePaused(false)}
+          >
+            <PlanningLog
+              phase={phase}
+              entries={entries}
+              budget={budget}
+              total={total}
+              remaining={remaining}
+              reduce={Boolean(reduce)}
+            />
+          </div>
+
+          <div
+            data-guide="choose"
+            className="relative"
+            onMouseEnter={() => {
+              setGuideStep(2);
+              setGuidePaused(true);
+            }}
+            onMouseLeave={() => setGuidePaused(false)}
+          >
+            <ChoicePanel
+              budget={budget}
+              total={total}
+              remaining={remaining}
+              parts={parts}
+              selections={selections}
+              unlocked={unlocked}
+              openPart={openPart}
+              onTogglePart={handleTogglePart}
+              onSelect={handleSelect}
+              committedFor={committedFor}
+            />
+          </div>
+        </div>
+
+        {/* Guided spotlight — ring around the active column (desktop only) */}
+        {!guideDismissed && anchor ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute z-20 hidden transition-[left,top,width,height] duration-300 ease-out lg:block"
+            style={{
+              left: anchor.left,
+              top: anchor.top,
+              width: anchor.width,
+              height: anchor.height,
+            }}
+          >
+            <div className="absolute inset-x-2 inset-y-2 rounded-xl ring-2 ring-[#f2a93b]/75 ring-offset-2 ring-offset-[#0a0a0b]" />
+          </div>
+        ) : null}
+
+        {/* Guided tip bar — docked below the columns so nothing gets covered */}
+        {!guideDismissed ? (
+          <div
+            aria-live="polite"
+            className="flex flex-col gap-2.5 border-t border-white/10 bg-[#13100e] px-5 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-6"
+          >
+            <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[10px] tracking-[0.14em] text-[#f2a93b] uppercase">
+              <Lightbulb aria-hidden="true" className="size-3.5" />
+              Tip {guideStep + 1} of {GUIDES.length}
+            </span>
+            <p
+              key={guideStep}
+              className="guide-text-in min-w-0 flex-1 text-xs leading-relaxed font-medium text-white/90"
+            >
+              {guide.text}
+            </p>
+            <div className="flex shrink-0 items-center justify-between gap-3">
+              <div className="flex items-center gap-1.5">
+                {GUIDES.map((item, index) => (
+                  <button
+                    key={item.target}
+                    type="button"
+                    aria-label={`Show tip ${index + 1}`}
+                    onClick={() => setGuideStep(index)}
+                    className={cn(
+                      "focus-ring h-1.5 rounded-full transition-all",
+                      index === guideStep
+                        ? "w-5 bg-[#f2a93b]"
+                        : "w-1.5 bg-white/25 hover:bg-white/50",
+                    )}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setGuideDismissed(true)}
+                className="focus-ring rounded-md px-1.5 py-1 font-mono text-[10px] tracking-[0.1em] text-white/45 uppercase transition-colors hover:text-white"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );

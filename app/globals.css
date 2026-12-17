@@ -171,6 +171,86 @@
   }
 }
 
+@keyframes guide-text-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.guide-text-in {
+  animation: guide-text-in 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes award-sheen {
+  0%,
+  30% {
+    transform: translateX(0) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(650%) skewX(-18deg);
+  }
+}
+
+.award-sheen {
+  animation-name: award-sheen;
+  animation-duration: 3.6s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-in {
+  animation: modal-in 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.step-in {
+  animation: step-in 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes thinking-dots {
+  0%,
+  20% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+  80%,
+  100% {
+    opacity: 0.45;
+  }
+}
+
+.thinking-dots {
+  animation: thinking-dots 1.6s ease-in-out infinite;
+}
+
 @keyframes sticker-float {
   0%,
   100% {
@@ -182,7 +262,38 @@
 }
 
 .sticker-float {
-  animation: sticker-float 5.5s ease-in-out infinite;
+  animation-name: sticker-float;
+  animation-duration: 3.6s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+/* Leaflet map pin (custom divIcon) — no default box, pointer feedback */
+.doable-map-pin {
+  background: transparent;
+  border: 0;
+}
+.leaflet-marker-icon.doable-map-pin {
+  cursor: grab;
+  transition: filter 0.15s ease;
+}
+.leaflet-marker-icon.doable-map-pin:hover {
+  filter: drop-shadow(0 2px 4px rgb(43 33 27 / 0.35));
+}
+.leaflet-dragging .leaflet-marker-icon.doable-map-pin {
+  cursor: grabbing;
+}
+.leaflet-container {
+  font-family: inherit;
+  background: #f6e4d8;
+}
+/* Subtle warm tint so the free OSM tiles sit nicely in the cream/clay palette */
+.doable-map .leaflet-tile-pane {
+  filter: sepia(0.1) saturate(0.94) brightness(1.02) contrast(0.97);
+}
+.leaflet-container:focus-visible {
+  outline: 2px solid var(--terracotta);
+  outline-offset: -2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

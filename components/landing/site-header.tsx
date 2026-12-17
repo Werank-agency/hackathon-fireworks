@@ -39,15 +39,15 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <a
-          href="#budget"
+        <Link
+          href="/login"
           className={buttonVariants({
             className:
               "h-9 rounded-lg bg-terracotta px-4 text-xs font-semibold tracking-[0.08em] text-white uppercase hover:bg-terracotta-deep focus-visible:ring-terracotta focus-visible:ring-offset-white",
           })}
         >
           Try doable
-        </a>
+        </Link>
       </div>
     </header>
   );

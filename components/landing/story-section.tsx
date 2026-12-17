@@ -104,12 +104,12 @@ export function StorySection() {
       ref={sectionRef}
       id="how-it-works"
       aria-labelledby="story-title"
-      className="relative h-[400svh] scroll-mt-16 border-t border-ink/[0.07] bg-white lg:h-[420svh]"
+      className="relative h-[300svh] scroll-mt-16 border-t border-ink/[0.07] bg-white lg:h-[310svh]"
     >
       <div className="sticky top-16 flex h-[calc(100svh-4rem)] items-center overflow-hidden lg:top-0 lg:h-svh">
         <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-y-5 px-5 py-5 sm:gap-y-6 sm:px-8 sm:py-8 lg:grid-cols-[1fr_1.04fr] lg:gap-x-12 lg:py-16">
           {/* Art column — on top on mobile, right on desktop */}
-          <div className="order-1 h-[44svh] max-h-[24rem] min-h-[210px] w-full sm:h-[48svh] sm:max-h-[27rem] lg:order-2 lg:h-[68svh] lg:max-h-none">
+          <div className="order-1 h-[38svh] max-h-[21rem] min-h-[190px] w-full sm:h-[42svh] sm:max-h-[24rem] lg:order-2 lg:h-[60svh] lg:max-h-none">
             <StoryCanvas progress={p} reducedMotion={reducedMotion} />
           </div>
 
