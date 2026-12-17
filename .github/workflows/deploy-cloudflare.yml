@@ -1,0 +1,43 @@
+name: Deploy to Cloudflare Workers
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: cloudflare-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build for Cloudflare (OpenNext)
+        run: npx opennextjs-cloudflare build
+        env:
+          POCKETBASE_URL: ${{ vars.POCKETBASE_URL || 'http://pocketbases-pocketbase-decb2d-82-165-57-3.sslip.io' }}
+          NEXT_PUBLIC_POCKETBASE_URL: ${{ vars.NEXT_PUBLIC_POCKETBASE_URL || 'http://pocketbases-pocketbase-decb2d-82-165-57-3.sslip.io' }}
+          FIREWORKS_MODEL: ${{ vars.FIREWORKS_MODEL || 'accounts/fireworks/models/deepseek-v4p1-flash' }}
+
+      - name: Deploy to Cloudflare
+        run: npx opennextjs-cloudflare deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          POCKETBASE_URL: ${{ vars.POCKETBASE_URL || 'http://pocketbases-pocketbase-decb2d-82-165-57-3.sslip.io' }}
+          NEXT_PUBLIC_POCKETBASE_URL: ${{ vars.NEXT_PUBLIC_POCKETBASE_URL || 'http://pocketbases-pocketbase-decb2d-82-165-57-3.sslip.io' }}
+          FIREWORKS_MODEL: ${{ vars.FIREWORKS_MODEL || 'accounts/fireworks/models/deepseek-v4p1-flash' }}
