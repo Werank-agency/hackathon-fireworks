@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { runJourneyAgent } from "@/lib/ai-agent";
 import { getAuthToken, getCurrentUser } from "@/lib/auth";
 import { updateJourney } from "@/lib/journey-store";
-import type { JourneyPlan, JourneyUIMessage } from "@/lib/journey-types";
+import type { HomeLocation, JourneyPlan, JourneyUIMessage } from "@/lib/journey-types";
 
 export const maxDuration = 60;
 
@@ -31,6 +31,7 @@ export async function POST(request: NextRequest) {
     messages?: JourneyUIMessage[];
     journeyId?: string;
     plan?: JourneyPlan | null;
+    homeLocation?: HomeLocation;
   };
   try {
     body = await request.json();
@@ -51,7 +52,20 @@ export async function POST(request: NextRequest) {
     }).catch(() => {});
   }
 
-  const { response, done } = await runJourneyAgent(messages, initialPlan);
+  const homeLocation: HomeLocation | undefined =
+    body.homeLocation && typeof body.homeLocation.label === "string"
+      ? {
+          label: body.homeLocation.label.slice(0, 120),
+          address:
+            typeof body.homeLocation.address === "string"
+              ? body.homeLocation.address.slice(0, 200)
+              : undefined,
+          lat: typeof body.homeLocation.lat === "number" ? body.homeLocation.lat : undefined,
+          lng: typeof body.homeLocation.lng === "number" ? body.homeLocation.lng : undefined,
+        }
+      : undefined;
+
+  const { response, done } = await runJourneyAgent(messages, initialPlan, homeLocation);
 
   // Persist the finished conversation + plan once the agent stream ends.
   // This is driven by the stream's own completion promise, so it does not

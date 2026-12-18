@@ -32,8 +32,8 @@ function pinIcon(label?: string) {
   return L.divIcon({
     className: "doable-map-pin",
     html: `<div style="position:relative;width:26px;height:26px;">
-      <span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:999px;background:#b4471f;border:3px solid #fff;box-shadow:0 0 0 4px rgb(180 71 31 / 0.18), 0 4px 10px rgb(43 33 27 / 0.45);display:block;"></span>
-      <span style="position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:4px;background:#2b211b;color:#fff;font:600 10px/1 ui-sans-serif,system-ui,sans-serif;padding:5px 8px;border-radius:999px;white-space:nowrap;box-shadow:0 6px 14px -6px rgb(43 33 27 / 0.6);pointer-events:none;">${safeLabel}</span>
+      <span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:999px;background:#0b7e6c;border:3px solid #fff;box-shadow:0 0 0 4px rgb(11 126 108 / 0.2), 0 4px 10px rgb(11 22 28 / 0.45);display:block;"></span>
+      <span style="position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:4px;background:#0b161c;color:#f4f7f8;font:600 10px/1 ui-sans-serif,system-ui,sans-serif;padding:5px 8px;border-radius:999px;white-space:nowrap;box-shadow:0 6px 14px -6px rgb(11 22 28 / 0.6);pointer-events:none;">${safeLabel}</span>
     </div>`,
     iconSize: [26, 26],
     iconAnchor: [13, 13],
@@ -127,7 +127,7 @@ function MapControls({
 
   return (
     <div
-      className="absolute top-2.5 right-2.5 z-[800] flex flex-col overflow-hidden rounded-xl border border-ink/10 bg-white/95 shadow-[0_8px_20px_-10px_rgb(43_33_27/0.45)] backdrop-blur-sm"
+      className="absolute top-2.5 right-2.5 z-[800] flex flex-col overflow-hidden rounded-xl border border-line bg-white/95 shadow-[0_8px_20px_-10px_rgb(11_22_28/0.45)] backdrop-blur-sm"
       onMouseDown={stop}
       onDoubleClick={stop}
       onClick={stop}
@@ -138,11 +138,11 @@ function MapControls({
         aria-label="Zoom in"
         disabled={zoom >= map.getMaxZoom()}
         onClick={() => map.zoomIn()}
-        className="focus-ring grid size-8 place-items-center text-ink/75 transition-colors hover:bg-cream hover:text-ink disabled:opacity-35"
+        className="focus-ring grid size-8 place-items-center text-ink-2 transition-colors hover:bg-cream hover:text-ink disabled:opacity-35"
       >
         <Plus aria-hidden="true" className="size-4" />
       </button>
-      <span className="grid h-5 place-items-center border-y border-ink/[0.07] font-mono text-[9px] font-semibold text-ink/45 tabular-nums">
+      <span className="grid h-5 place-items-center border-y border-line font-mono text-[9px] font-semibold text-ink-3 tabular-nums">
         {zoom}
       </span>
       <button
@@ -150,7 +150,7 @@ function MapControls({
         aria-label="Zoom out"
         disabled={zoom <= map.getMinZoom()}
         onClick={() => map.zoomOut()}
-        className="focus-ring grid size-8 place-items-center text-ink/75 transition-colors hover:bg-cream hover:text-ink disabled:opacity-35"
+        className="focus-ring grid size-8 place-items-center text-ink-2 transition-colors hover:bg-cream hover:text-ink disabled:opacity-35"
       >
         <Minus aria-hidden="true" className="size-4" />
       </button>
@@ -162,7 +162,7 @@ function MapControls({
           const target = marker ?? map.getCenter();
           map.flyTo([target.lat, target.lng], STREET_ZOOM, { duration: 0.7 });
         }}
-        className="focus-ring grid size-8 place-items-center border-t border-ink/[0.07] text-terracotta-deep transition-colors hover:bg-clay"
+        className="focus-ring grid size-8 place-items-center border-t border-line text-lagoon-deep transition-colors hover:bg-clay"
       >
         <Crosshair aria-hidden="true" className="size-4" />
       </button>
@@ -206,7 +206,7 @@ export default function MapCanvas({
       zoomControl={false}
       attributionControl={false}
       className="h-full w-full doable-map"
-      style={{ background: "#f6e4d8" }}
+      style={{ background: "#f7e7da" }}
     >
       {/* OpenStreetMap standard tiles — free, no API key required */}
       <TileLayer

@@ -1,12 +1,21 @@
 import type {
+  FlightLeg,
+  FlightSegment,
+  JourneyLiveStatus,
   JourneyOption,
   JourneyPart,
   JourneyPartKey,
   JourneyPlan,
   JourneyPreferences,
   JourneySelections,
+  LiveInventory,
+  RoomOffer,
+  TransferLeg,
 } from "@/lib/journey-types";
 import { PART_PROVIDERS } from "@/lib/providers";
+import { checkOutFor, defaultCheckIn, normalizeCheckIn } from "@/lib/dates";
+import { cityAirportCode, originAirportCode } from "@/lib/airports";
+import { CITY_COORDS } from "@/lib/city-coords";
 
 export const MIN_BUDGET = 150;
 export const MAX_BUDGET = 50000;
@@ -267,11 +276,20 @@ export function clampNights(value: number): number {
 export function defaultSelections(): JourneySelections {
   return {
     flight: "flex",
-    transport: "taxis",
+    transport: "private",
     stay: "mid",
     experience: "food",
     experiences: ["food"],
   };
+}
+
+/** Coords for a catalog city (fallback to a neutral centre when unknown). */
+function cityCoordsFor(city: string): { lat: number; lng: number } {
+  const entry =
+    CITY_COORDS[city] ??
+    Object.entries(CITY_COORDS).find(([name]) => name.toLowerCase() === city.toLowerCase())?.[1];
+  if (entry) return { lat: entry[0], lng: entry[1] };
+  return { lat: 0, lng: 0 };
 }
 
 /** Normalises the selected experience ids (supports older plans without `experiences`). */
@@ -319,6 +337,7 @@ type OptionDef = Omit<JourneyOption, "price"> & { share: number };
 type BuildOptions = {
   origin?: string;
   preferences?: JourneyPreferences;
+  live?: LiveInventory | null;
 };
 
 /** Builds the four trip parts for a destination, reflecting the traveller's preferences. */
@@ -334,6 +353,69 @@ export function buildParts(
   const duration = formatDuration(info.flightHours);
   const origin = opts.origin?.trim() || DEFAULT_ORIGIN;
   const prefs = opts.preferences ?? {};
+  const live = opts.live ?? null;
+
+  // Illustrative fallback flights — carry the same leg shape as live Duffel
+  // fares so the itinerary illustration renders identically when offline.
+  const checkIn = opts.preferences?.checkIn ?? "";
+  const nightsSafe = safeNights;
+  const leg = (
+    direction: "outbound" | "return",
+    date: string,
+    fromCode: string,
+    toCode: string,
+    fromCity: string,
+    toCity: string,
+    depTime: string,
+    minutes: number,
+    carrier: string,
+    carrierCode: string,
+    flightNumber: string,
+    via?: { code: string; city: string; layoverMinutes: number },
+  ): FlightLeg => {
+    const segments: FlightSegment[] = [];
+    const iso = (d: Date) => d.toISOString().slice(0, 19);
+    if (via) {
+      const split = Math.round(minutes * 0.42);
+      const dep1 = new Date(`${date}T${depTime}:00Z`);
+      const arr1 = new Date(dep1.getTime() + split * 60000);
+      const dep2 = new Date(arr1.getTime() + via.layoverMinutes * 60000);
+      const arr2 = new Date(dep2.getTime() + (minutes - split) * 60000);
+      segments.push(
+        { fromCode, fromCity, toCode: via.code, toCity: via.city, departAt: iso(dep1), arriveAt: iso(arr1), durationMinutes: split, carrier, carrierCode, flightNumber: `${flightNumber}A` },
+        { fromCode: via.code, fromCity: via.city, toCode, toCity, departAt: iso(dep2), arriveAt: iso(arr2), durationMinutes: minutes - split, carrier, carrierCode, flightNumber: `${flightNumber}B` },
+      );
+    } else {
+      const dep = new Date(`${date}T${depTime}:00Z`);
+      const arr = new Date(dep.getTime() + minutes * 60000);
+      segments.push({
+        fromCode,
+        fromCity,
+        toCode,
+        toCity,
+        departAt: iso(dep),
+        arriveAt: iso(arr),
+        durationMinutes: minutes,
+        carrier,
+        carrierCode,
+        flightNumber,
+      });
+    }
+    return { direction, date, durationMinutes: minutes, segments };
+  };
+
+  const addDays = (iso: string, days: number) => {
+    if (!iso) return "";
+    const d = new Date(`${iso}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  };
+  const checkOutDate = addDays(checkIn, nightsSafe);
+  const originCode = originAirportCode(origin);
+  const destCode = cityAirportCode(info.city) || originCode;
+  const minutesOut = Math.round(info.flightHours * 60);
+  const minutesBack = Math.round(info.flightHours * 60 * 1.04);
+  const canShowLegs = Boolean(checkIn && checkOutDate);
 
   const flightDefs: OptionDef[] = [
     {
@@ -344,6 +426,12 @@ export function buildParts(
       provider: PART_PROVIDERS.flight[0],
       meta: ["Nonstop", "Hand luggage", "2.1 kg CO₂"],
       share: 0.44,
+      flightLegs: canShowLegs
+        ? [
+            leg("outbound", checkIn, originCode, destCode, origin, info.city, "08:15", minutesOut, "TAP Air Portugal", "TP", "1350"),
+            leg("return", checkOutDate, destCode, originCode, info.city, origin, "11:30", minutesBack, "TAP Air Portugal", "TP", "1351"),
+          ]
+        : undefined,
     },
     {
       id: "flex",
@@ -353,6 +441,12 @@ export function buildParts(
       provider: PART_PROVIDERS.flight[1],
       meta: ["1 stop", "Free changes", "4.8 ★"],
       share: 0.36,
+      flightLegs: canShowLegs
+        ? [
+            leg("outbound", checkIn, originCode, destCode, origin, info.city, "06:40", minutesOut + 95, "easyJet", "U2", "7512", { code: "MAD", city: "Madrid", layoverMinutes: 70 }),
+            leg("return", checkOutDate, destCode, originCode, info.city, origin, "14:05", minutesBack + 100, "easyJet", "U2", "7513", { code: "MAD", city: "Madrid", layoverMinutes: 80 }),
+          ]
+        : undefined,
     },
     {
       id: "comfort",
@@ -362,51 +456,112 @@ export function buildParts(
       provider: PART_PROVIDERS.flight[2],
       meta: ["Nonstop", "23kg bag", "Extra legroom"],
       share: 0.49,
+      flightLegs: canShowLegs
+        ? [
+            leg("outbound", checkIn, originCode, destCode, origin, info.city, "14:05", minutesOut, "British Airways", "BA", "502"),
+            leg("return", checkOutDate, destCode, originCode, info.city, origin, "17:20", minutesBack, "British Airways", "BA", "503"),
+          ]
+        : undefined,
     },
   ];
 
-  const pickup = prefs.transportPickup?.trim();
-  const dropoff = prefs.transportDropoff?.trim();
-  const taxiName = pickup
-    ? `Taxi from ${titleCase(pickup)}`
-    : "Airport taxi + 2 city rides";
-  const taxiDetail = pickup
-    ? dropoff
-      ? `Pickup at ${titleCase(pickup)} → ${titleCase(dropoff)} · door to door`
-      : `Pickup at ${titleCase(pickup)} · door to door, 3 rides`
-    : "Door to door, 3 rides";
+  // Illustrative transfer packages: home ↔ departure airport + destination
+  // airport ↔ hotel, round trip (4 legs). Live Hotelbeds transfers replace
+  // these with the same leg shape.
+  const home = prefs.homeLocation;
+  const homeLabel = home?.label?.trim() || prefs.transportPickup?.trim() || origin;
+  const homeAddress = home?.address?.trim() || homeLabel;
+  const departureAirport = originCode;
+  const destinationAirport = destCode;
+  const hotelName = info.stayNames[1];
+  const hotelArea = info.stayAreas[1];
+  const hotelLabel = `${hotelName}, ${hotelArea}`;
+  const homeTimeOut = "05:30";
+  const homeTimeBack = "15:15";
+  const airportArriveOut = "12:30";
+  const airportDepartBack = "09:00";
+
+  const illustrativeLegs = (shareFactor: number): TransferLeg[] | undefined => {
+    if (!canShowLegs) return undefined;
+    const legPrice = (factor: number) => roundPrice(shareFactor * safeBudget * factor);
+    return [
+      {
+        direction: "outbound",
+        route: `Home → ${departureAirport}`,
+        from: homeAddress,
+        to: `${departureAirport} departures`,
+        dateTime: `${checkIn}T${homeTimeOut}:00`,
+        service: "Home pickup",
+        price: legPrice(0.35),
+        currency: "USD",
+      },
+      {
+        direction: "outbound",
+        route: `${destinationAirport} → Hotel`,
+        from: `${destinationAirport} arrivals`,
+        to: hotelLabel,
+        dateTime: `${checkIn}T${airportArriveOut}:00`,
+        service: "Airport pickup",
+        price: legPrice(0.35),
+        currency: "USD",
+      },
+      {
+        direction: "return",
+        route: `Hotel → ${destinationAirport}`,
+        from: hotelLabel,
+        to: `${destinationAirport} departures`,
+        dateTime: `${checkOutDate}T${airportDepartBack}:00`,
+        service: "Hotel pickup",
+        price: legPrice(0.15),
+        currency: "USD",
+      },
+      {
+        direction: "return",
+        route: `${departureAirport} → Home`,
+        from: `${departureAirport} arrivals`,
+        to: homeAddress,
+        dateTime: `${checkOutDate}T${homeTimeBack}:00`,
+        service: "Airport pickup",
+        price: legPrice(0.15),
+        currency: "USD",
+      },
+    ];
+  };
 
   const transportDefs: OptionDef[] = [
     {
-      id: "taxis",
-      name: taxiName,
-      detail: taxiDetail,
+      id: "private",
+      name: "Private transfers · door to door",
+      detail: `Home ↔ ${departureAirport} + ${destinationAirport} ↔ ${hotelName} · round trip`,
       tag: "Recommended",
-      location: pickup || undefined,
-      features: pickup ? [`pickup: ${pickup.toLowerCase()}`] : ["Door to door", "3 rides"],
+      location: homeAddress,
+      features: ["Meet & greet", "Door to door", "Flight tracked"],
       provider: PART_PROVIDERS.transport[0],
-      meta: ["4.9 ★", "3 min away", "Card in app"],
-      share: 0.08,
+      meta: ["4 legs", "Round trip", "Private car"],
+      share: 0.1,
+      transferLegs: illustrativeLegs(0.1),
     },
     {
-      id: "transit",
-      name: "Metro & tram pass",
-      detail: `${safeNights} days, unlimited`,
+      id: "shared",
+      name: "Shared shuttle · airport transfers",
+      detail: `Home ↔ ${departureAirport} + ${destinationAirport} ↔ ${hotelName} · shared`,
       tag: "Lowest price",
       provider: PART_PROVIDERS.transport[1],
-      features: ["Unlimited rides", "Tap in & go"],
-      meta: ["4.6 ★", "Every 4 min"],
-      share: 0.04,
+      features: ["Shared ride", "Fixed price", "Flight tracked"],
+      meta: ["4 legs", "Round trip", "Shared shuttle"],
+      share: 0.065,
+      transferLegs: illustrativeLegs(0.065),
     },
     {
-      id: "transfer",
-      name: "Airport transfer + walks",
-      detail: "1 transfer, mostly on foot",
+      id: "express",
+      name: "Airport express + taxi",
+      detail: `Taxi to ${departureAirport}, express train, taxi to ${hotelName}`,
       tag: "Easy",
       provider: PART_PROVIDERS.transport[2],
-      features: ["Meet & greet", "Fixed price"],
-      meta: ["4.7 ★", "Flight tracked"],
-      share: 0.055,
+      features: ["Train + taxi", "Fixed price", "Flexible times"],
+      meta: ["4 legs", "Round trip", "Express train"],
+      share: 0.05,
+      transferLegs: illustrativeLegs(0.05),
     },
   ];
 
@@ -421,6 +576,12 @@ export function buildParts(
     "/demo/stay-alfama.jpg",
     "/demo/stay-chiado.jpg",
   ];
+  const cityCentre = cityCoordsFor(info.city);
+  const stayAddress = (area: string) => `${titleCase(area)} · ${info.city}`;
+  const stayCoords = (offset: [number, number]) => ({
+    lat: Number((cityCentre.lat + offset[0]).toFixed(5)),
+    lng: Number((cityCentre.lng + offset[1]).toFixed(5)),
+  });
   const stayDefs: OptionDef[] = [
     {
       id: "value",
@@ -431,6 +592,8 @@ export function buildParts(
       image: stayImages[0],
       provider: PART_PROVIDERS.stay[0],
       meta: ["4.5 ★", "Superhost"],
+      address: stayAddress(info.stayAreas[0]),
+      coords: stayCoords([0.004, 0.006]),
       share: stayShare * 0.68,
     },
     {
@@ -442,6 +605,8 @@ export function buildParts(
       image: stayImages[1],
       provider: PART_PROVIDERS.stay[1],
       meta: ["4.8 ★", "Guest favourite"],
+      address: stayAddress(info.stayAreas[1]),
+      coords: stayCoords([-0.006, -0.004]),
       share: stayShare,
     },
     {
@@ -452,6 +617,8 @@ export function buildParts(
       image: stayImages[2],
       provider: PART_PROVIDERS.stay[2],
       meta: ["4.9 ★", "Breakfast incl."],
+      address: stayAddress(info.stayAreas[2]),
+      coords: stayCoords([0.009, -0.008]),
       share: stayShare * 1.32,
     },
   ];
@@ -512,6 +679,8 @@ export function buildParts(
         image: stayImages[2],
         provider: PART_PROVIDERS.stay[3],
         meta: ["4.9 ★", titleCase(stayFeatures[0])],
+        address: stayAddress(info.stayAreas[1]),
+        coords: stayCoords([0.002, 0.01]),
         share: stayShare * 1.1,
       });
     }
@@ -542,14 +711,105 @@ export function buildParts(
     defs.map(({ share, ...option }) => ({
       ...option,
       price: roundPrice(share * safeBudget),
+      source: "illustrative" as const,
     }));
 
-  return [
-    { key: "flight", label: "Flight", options: price(flightDefs) },
-    { key: "transport", label: "Taxi", options: price(transportDefs) },
-    { key: "stay", label: "Stay", options: price(stayDefs) },
-    { key: "experience", label: "Experience", options: price(experienceDefs) },
+  const illustrativeTransport = price(transportDefs);
+  const illustrativeStay = price(stayDefs);
+  const illustrativeExperience = price(experienceDefs);
+  const illustrativeFlight = price(flightDefs);
+
+  // Live options replace the illustrative ones part-by-part:
+  //  - Flights come from Duffel
+  //  - Stay / Transportation / Experience come from Hotelbeds
+  const liveTransportOptions = [
+    ...(live?.transports ?? []),
+    ...(live?.carHire ?? []),
   ];
+  const flightOptions = live?.flights?.length ? live.flights : illustrativeFlight;
+  const transportOptions = liveTransportOptions.length
+    ? liveTransportOptions
+    : illustrativeTransport;
+  const stayOptions = live?.stays?.length ? live.stays : illustrativeStay;
+  const experienceOptions = live?.experiences?.length
+    ? live.experiences
+    : illustrativeExperience;
+
+  // Live options stay complete here; feature/interest preferences pick the best
+  // matching option in `pickPreferred` and notes explain when live inventory has
+  // no facility-level match (that needs the Hotelbeds Content API).
+  return [
+    { key: "flight", label: "Flight", options: flightOptions },
+    { key: "stay", label: "Stay", options: stayOptions },
+    { key: "transport", label: "Transportation", options: transportOptions },
+    { key: "experience", label: "Experience", options: experienceOptions },
+  ];
+}
+
+/** Does an option match a stay feature (checks features, meta, name and detail)? */
+function matchesStayFeature(option: JourneyOption, feature: string): boolean {
+  const haystack = [
+    option.name,
+    option.detail,
+    ...(option.features ?? []),
+    ...(option.meta ?? []),
+  ]
+    .join(" ")
+    .toLowerCase();
+  return haystack.includes(feature.toLowerCase());
+}
+
+function matchesInterest(option: JourneyOption, interest: string): boolean {
+  const haystack = [option.name, option.detail, ...(option.features ?? [])]
+    .join(" ")
+    .toLowerCase();
+  return haystack.includes(interest.toLowerCase());
+}
+
+function liveStatusFor(
+  parts: JourneyPart[],
+  prefs: JourneyPreferences,
+  baseNotes?: string[] | null,
+): JourneyLiveStatus {
+  const hasLive = (key: JourneyPartKey) =>
+    parts.find((p) => p.key === key)?.options.some((o) => o.source === "live") ?? false;
+  const transportOptions = parts.find((p) => p.key === "transport")?.options ?? [];
+  const notes = [...(baseNotes ?? [])];
+
+  const stay = parts.find((p) => p.key === "stay");
+  const stayFeatures = prefs.stayFeatures ?? [];
+  if (
+    stay &&
+    hasLive("stay") &&
+    stayFeatures.length &&
+    !stay.options.some((o) => stayFeatures.every((f) => matchesStayFeature(o, f)))
+  ) {
+    notes.push(
+      `Live Hotelbeds stays could not be filtered by ${stayFeatures.join(", ")} — room facilities need the Content API, so all live options are shown.`,
+    );
+  }
+
+  const exp = parts.find((p) => p.key === "experience");
+  const interests = prefs.experienceInterests ?? [];
+  if (
+    exp &&
+    hasLive("experience") &&
+    interests.length &&
+    !exp.options.some((o) => interests.some((i) => matchesInterest(o, i)))
+  ) {
+    notes.push(
+      `No live Hotelbeds experience matched ${interests.join(", ")} — showing all live options.`,
+    );
+  }
+
+  return {
+    flights: hasLive("flight"),
+    stays: hasLive("stay"),
+    experiences: hasLive("experience"),
+    transportation: transportOptions.some((o) => o.category === "transfer"),
+    carHire: transportOptions.some((o) => o.category === "car-hire"),
+    notes: notes.length ? notes : undefined,
+  };
 }
 
 function interestPreset(interest: string): {
@@ -589,6 +849,30 @@ function interestPreset(interest: string): {
   };
 }
 
+/** Returns the currently applied room-rate for a live stay option (if any). */
+export function roomOf(option: JourneyOption, roomId?: string): RoomOffer | undefined {
+  if (!option.rooms?.length) return undefined;
+  return option.rooms.find((r) => r.id === (roomId ?? option.selectedRoomId)) ?? option.rooms[0];
+}
+
+/** Returns a copy of a stay option with the given room-rate applied (price, board, rateKey). */
+export function optionWithRoom(option: JourneyOption, roomId: string): JourneyOption {
+  const room = option.rooms?.find((r) => r.id === roomId);
+  if (!room) return option;
+  const features = [room.board, room.cancellation].filter(Boolean);
+  return {
+    ...option,
+    price: room.price,
+    originalPrice: room.originalPrice,
+    currency: room.currency,
+    rateKey: room.rateKey,
+    rateType: room.rateType,
+    selectedRoomId: room.id,
+    features,
+    cancellation: room.cancellation,
+  };
+}
+
 export function priceOf(
   parts: JourneyPart[],
   selections: Partial<JourneySelections>,
@@ -604,7 +888,28 @@ export function priceOf(
     );
   }
   const id = selections[key];
-  return part.options.find((o) => o.id === id)?.price ?? 0;
+  const option = part.options.find((o) => o.id === id);
+  if (!option) return 0;
+  if (key === "stay" && option.rooms?.length) {
+    return roomOf(option, selections.stayRoom)?.price ?? option.price;
+  }
+  return option.price;
+}
+
+/** Applies the chosen room-rate (if any) to the stay option so prices/features stay in sync. */
+export function applyRoomSelection(parts: JourneyPart[], selections: JourneySelections): JourneyPart[] {
+  if (!selections.stayRoom) return parts;
+  return parts.map((part) => {
+    if (part.key !== "stay") return part;
+    return {
+      ...part,
+      options: part.options.map((o) => {
+        if (o.id !== selections.stay) return o;
+        if (!o.rooms?.some((r) => r.id === selections.stayRoom)) return o;
+        return optionWithRoom(o, selections.stayRoom!);
+      }),
+    };
+  });
 }
 
 export function computeTotal(
@@ -621,12 +926,17 @@ export function fitSelections(
   requested: Partial<JourneySelections>,
 ): JourneySelections {
   const defaults = defaultSelections();
+  const cheapestId = (key: JourneyPartKey) => {
+    const part = parts.find((p) => p.key === key);
+    if (!part?.options.length) return undefined;
+    return [...part.options].sort((a, b) => a.price - b.price)[0]?.id;
+  };
   const selections: JourneySelections = {
-    flight: defaults.flight,
-    transport: defaults.transport,
-    stay: defaults.stay,
-    experience: defaults.experience,
-    experiences: [...(defaults.experiences ?? [defaults.experience])],
+    flight: cheapestId("flight") ?? defaults.flight,
+    transport: cheapestId("transport") ?? defaults.transport,
+    stay: cheapestId("stay") ?? defaults.stay,
+    experience: cheapestId("experience") ?? defaults.experience,
+    experiences: [cheapestId("experience") ?? defaults.experience],
   };
   for (const part of parts) {
     if (part.key === "experience") continue;
@@ -635,6 +945,18 @@ export function fitSelections(
       selections[part.key] = id;
     }
   }
+  // Stay room-rate: keep a valid requested room for the selected hotel, otherwise
+  // default to that hotel's cheapest room.
+  const stayPartInit = parts.find((p) => p.key === "stay");
+  const selectedStayInit = stayPartInit?.options.find((o) => o.id === selections.stay);
+  if (selectedStayInit?.rooms?.length) {
+    const requestedRoom = requested.stayRoom;
+    const room = selectedStayInit.rooms.find((r) => r.id === requestedRoom);
+    const cheapestRoom = [...selectedStayInit.rooms].sort((a, b) => a.price - b.price)[0];
+    selections.stayRoom = (room ?? cheapestRoom)?.id;
+  } else {
+    delete selections.stayRoom;
+  }
 
   // Experiences: keep every valid requested id (at least one).
   const expPart = parts.find((p) => p.key === "experience");
@@ -642,16 +964,29 @@ export function fitSelections(
     const valid = experienceIdsOf(requested).filter((id) =>
       expPart.options.some((o) => o.id === id),
     );
-    const fallback = expPart.options.some((o) => o.id === defaults.experience)
-      ? defaults.experience
-      : expPart.options[0]?.id;
+    const fallback = cheapestId("experience") ?? expPart.options[0]?.id;
     const list = valid.length ? valid : fallback ? [fallback] : [];
     selections.experiences = list;
-    selections.experience = list[0] ?? defaults.experience;
+    selections.experience = list[0] ?? fallback ?? defaults.experience;
   }
 
   let guard = 0;
   while (computeTotal(parts, selections) > budget && guard++ < 24) {
+    // 0. First try downgrading the selected stay to a cheaper room-rate in the
+    // same hotel (keeps the traveller's preferred property).
+    const stayPart = parts.find((p) => p.key === "stay");
+    if (stayPart) {
+      const stayOption = stayPart.options.find((o) => o.id === selections.stay);
+      if (stayOption?.rooms?.length) {
+        const currentRoom = roomOf(stayOption, selections.stayRoom);
+        const cheapestRoom = [...stayOption.rooms].sort((a, b) => a.price - b.price)[0];
+        if (cheapestRoom && currentRoom && cheapestRoom.price < currentRoom.price) {
+          selections.stayRoom = cheapestRoom.id;
+          continue;
+        }
+      }
+    }
+
     // 1. Drop extra experiences (most expensive first) before touching other parts.
     const expIds = selections.experiences ?? [];
     if (expPart && expIds.length > 1) {
@@ -703,7 +1038,48 @@ export function fitSelections(
 }
 
 export function defaultSummary(info: CityInfo, nights: number, budget: number) {
-  return `A ${nights}-night trip to ${info.city} with flights, local transport, stay and experiences all within your $${budget.toLocaleString("en-US")} budget.`;
+  return `A ${nights}-night trip to ${info.city} with flights, transportation, stay and experiences all within your $${budget.toLocaleString("en-US")} budget.`;
+}
+
+/** Selects the best default options for live (Hotelbeds) parts. */
+function defaultLiveSelections(parts: JourneyPart[]): Partial<JourneySelections> {
+  const picks: Partial<JourneySelections> = {};
+  const byPrice = (options: JourneyOption[]) =>
+    [...options].sort((a, b) => a.price - b.price);
+
+  const flight = parts.find((p) => p.key === "flight");
+  if (flight?.options.some((o) => o.source === "live")) {
+    // Cheapest live fare by default; upgrades can be picked on the cards.
+    const sorted = byPrice(flight.options);
+    picks.flight = sorted[0]?.id;
+  }
+
+  const stay = parts.find((p) => p.key === "stay");
+  if (stay?.options.some((o) => o.source === "live")) {
+    // Mid-priced live stay (or cheapest when there are fewer than 3).
+    const sorted = byPrice(stay.options);
+    picks.stay = sorted[Math.min(1, sorted.length - 1)]?.id;
+  }
+
+  const transport = parts.find((p) => p.key === "transport");
+  if (transport?.options.some((o) => o.source === "live")) {
+    const liveTransfers = transport.options.filter((o) => o.category === "transfer");
+    const liveCars = transport.options.filter((o) => o.category === "car-hire");
+    const pool = liveTransfers.length ? liveTransfers : liveCars;
+    const sorted = byPrice(pool);
+    picks.transport = sorted[0]?.id;
+  }
+
+  const experience = parts.find((p) => p.key === "experience");
+  if (experience?.options.some((o) => o.source === "live")) {
+    const sorted = byPrice(experience.options);
+    const first = sorted[0]?.id ?? experience.options[0]?.id;
+    if (first) {
+      picks.experience = first;
+      picks.experiences = [first];
+    }
+  }
+  return picks;
 }
 
 export function createPlan(
@@ -718,19 +1094,48 @@ export function createPlan(
   const safeBudget = clampBudget(budget);
   const origin = opts.origin?.trim() || DEFAULT_ORIGIN;
   const preferences: JourneyPreferences = { ...(opts.preferences ?? {}), origin };
-  const parts = buildParts(info, safeNights, safeBudget, { origin, preferences });
-  const selections = fitSelections(parts, safeBudget, requested ?? defaultSelections());
+  const checkIn = normalizeCheckIn(preferences.checkIn ?? defaultCheckIn());
+  const checkOut = checkOutFor(checkIn, safeNights);
+  preferences.checkIn = checkIn;
+  const live = opts.live ?? null;
+  const parts = buildParts(info, safeNights, safeBudget, { origin, preferences, live });
+  const liveDefaults = defaultLiveSelections(parts);
+  // Requested ids that do not exist in the current parts (e.g. illustrative
+  // ids like "mid" when live inventory replaced them) must not override the
+  // live defaults — only valid requested picks win over them.
+  const validRequested: Partial<JourneySelections> = {};
+  if (requested) {
+    for (const [key, value] of Object.entries(requested) as Array<
+      [keyof JourneySelections, string | string[] | undefined]
+    >) {
+      if (value === undefined) continue;
+      if (key === "experiences" || key === "experience" || key === "stayRoom") {
+        (validRequested as Record<string, unknown>)[key] = value;
+        continue;
+      }
+      const part = parts.find((p) => p.key === key);
+      if (part && typeof value === "string" && part.options.some((o) => o.id === value)) {
+        (validRequested as Record<string, unknown>)[key] = value;
+      }
+    }
+  }
+  const baseSelections = { ...defaultSelections(), ...liveDefaults, ...validRequested };
+  const selections = fitSelections(parts, safeBudget, baseSelections);
+  const syncedParts = applyRoomSelection(parts, selections);
   return {
     origin,
     country: info.country,
     city: info.city,
     nights: safeNights,
+    checkIn,
+    checkOut,
     budget: safeBudget,
     summary: summary?.trim() || defaultSummary(info, safeNights, safeBudget),
-    parts,
+    parts: syncedParts,
     selections,
     preferences,
-    total: computeTotal(parts, selections),
+    total: computeTotal(syncedParts, selections),
+    live: liveStatusFor(syncedParts, preferences, live?.failures),
     updatedAt: new Date().toISOString(),
   };
 }
@@ -744,14 +1149,10 @@ function pickPreferred(
 ): Partial<JourneySelections> {
   const next: Partial<JourneySelections> = { ...current };
   const stay = parts.find((p) => p.key === "stay");
-  const stayFeatures = (prefs.stayFeatures ?? []).map((f) => f.toLowerCase());
+  const stayFeatures = prefs.stayFeatures ?? [];
   if (stay && stayFeatures.length && !explicit?.stay) {
     const matches = stay.options.filter((option) =>
-      stayFeatures.every((feature) =>
-        (option.features ?? []).some((tag) =>
-          tag.toLowerCase().includes(feature),
-        ),
-      ),
+      stayFeatures.every((feature) => matchesStayFeature(option, feature)),
     );
     if (matches.length) {
       // Prefer the cheapest matching option that is different from the current one if possible.
@@ -765,24 +1166,28 @@ function pickPreferred(
   const exp = parts.find((p) => p.key === "experience");
   const interests = prefs.experienceInterests ?? [];
   if (exp && interests.length && !explicit?.experience && !explicit?.experiences) {
-    const match = exp.options.find((option) =>
-      option.features?.some((f) =>
-        interests.some((i) => f.toLowerCase().includes(i.toLowerCase())),
-      ),
+    const matches = exp.options.filter((option) =>
+      interests.some((interest) => matchesInterest(option, interest)),
     );
-    if (match) {
-      next.experience = match.id;
-      next.experiences = [match.id];
+    if (matches.length) {
+      const pick = matches.find((m) => m.id !== current.experience) ?? matches[0];
+      next.experience = pick.id;
+      next.experiences = [pick.id];
     }
   }
 
   if (!explicit?.transport) {
-    if (prefs.transportPickup || prefs.transportMode === "taxi") {
-      next.transport = "taxis";
-    } else if (prefs.transportMode === "transit") {
-      next.transport = "transit";
-    } else if (prefs.transportMode === "transfer") {
-      next.transport = "transfer";
+    const transportPart = parts.find((p) => p.key === "transport");
+    const has = (id: string) => transportPart?.options.some((o) => o.id === id) ?? false;
+    const pickCheapestTransfer = () => {
+      const transfers = transportPart?.options.filter((o) => o.category === "transfer") ?? [];
+      const pool = transfers.length ? transfers : (transportPart?.options ?? []);
+      const sorted = [...pool].sort((a, b) => a.price - b.price);
+      if (sorted[0]) next.transport = sorted[0].id;
+    };
+    if (prefs.transportPickup || prefs.transportMode === "taxi" || prefs.transportMode === "transfer") {
+      if (has("private")) next.transport = "private";
+      else pickCheapestTransfer();
     }
   }
 
@@ -800,10 +1205,15 @@ export type PlanChanges = {
   country?: string;
   city?: string;
   nights?: number;
+  checkIn?: string;
   budget?: number;
   origin?: string;
   selections?: Partial<JourneySelections>;
   preferences?: Partial<JourneyPreferences>;
+  /** Fresh live Hotelbeds inventory when destination or dates changed. */
+  live?: LiveInventory | null;
+  /** Refreshed transport options (e.g. after changing stay or flight). */
+  transports?: JourneyOption[] | null;
   /** Reset preferences that were explicitly cleared */
   summary?: string;
   note?: string;
@@ -830,11 +1240,17 @@ export function applyChanges(
   const nights = clampNights(changes.nights ?? plan.nights);
   const budget = clampBudget(changes.budget ?? plan.budget);
   const origin = (changes.origin ?? plan.origin ?? plan.preferences.origin ?? DEFAULT_ORIGIN).trim();
+  const previousCheckIn = normalizeCheckIn(plan.checkIn ?? plan.preferences.checkIn ?? defaultCheckIn());
+  const checkIn = normalizeCheckIn(changes.checkIn ?? previousCheckIn);
+  const datesChanged = checkIn !== previousCheckIn;
+  const nightsChanged = nights !== plan.nights;
+  const inventoryChanged = destinationChanged || datesChanged || nightsChanged;
 
   const mergedPreferences: JourneyPreferences = {
     ...plan.preferences,
     ...(changes.preferences ?? {}),
     origin,
+    checkIn,
   };
   // Destination change resets destination-specific preferences that weren't re-requested.
   if (destinationChanged) {
@@ -846,10 +1262,37 @@ export function applyChanges(
     mergedPreferences.flightPreference = changes.preferences?.flightPreference;
   }
 
-  const parts = buildParts(nextInfo, nights, budget, {
-    origin,
-    preferences: mergedPreferences,
-  });
+  // Preserve live Hotelbeds options when destination/dates/nights did not change,
+  // so budget, origin or selection amendments make zero new API calls and keep
+  // real prices. Otherwise rebuild from the fresh live inventory (or illustrative
+  // fallback when none was supplied).
+  const nextLive = changes.live ?? (inventoryChanged ? null : undefined);
+  const hasLiveParts = plan.parts.some((part) => part.options.some((o) => o.source === "live"));
+  let parts: JourneyPart[];
+  if (!inventoryChanged && hasLiveParts) {
+    // Preserve live options (and real prices) across budget/origin/selection amendments.
+    parts = plan.parts;
+  } else {
+    parts = buildParts(nextInfo, nights, budget, {
+      origin,
+      preferences: mergedPreferences,
+      live: nextLive ?? null,
+    });
+  }
+  // A stay/flight change refreshes only the transport part, keeping every
+  // other live option and price intact.
+  const refreshedTransports = changes.transports ?? null;
+  if (refreshedTransports?.length && !inventoryChanged && hasLiveParts) {
+    parts = parts.map((part) =>
+      part.key === "transport" ? { ...part, options: refreshedTransports } : part,
+    );
+  }
+  const checkOut = checkOutFor(checkIn, nights);
+  const live = liveStatusFor(
+    parts,
+    mergedPreferences,
+    nextLive ? nextLive.failures : (changes.live === null ? [] : plan.live?.notes),
+  );
 
   const baseExperiences = destinationChanged
     ? [...(defaultSelections().experiences ?? ["food"])]
@@ -861,14 +1304,26 @@ export function applyChanges(
       ? [incomingSelections.experience]
       : baseExperiences;
 
-  let requested: Partial<JourneySelections> = destinationChanged
-    ? { ...defaultSelections() }
-    : {
-        ...plan.selections,
-        ...incomingSelections,
-        experiences: mergedExperiences,
-        experience: mergedExperiences[0] ?? plan.selections.experience,
-      };
+  let requested: Partial<JourneySelections> =
+    destinationChanged || (inventoryChanged && Boolean(changes.live))
+      ? { ...defaultSelections(), ...defaultLiveSelections(parts), ...incomingSelections }
+      : {
+          ...plan.selections,
+          ...incomingSelections,
+          experiences: mergedExperiences,
+          experience: mergedExperiences[0] ?? plan.selections.experience,
+        };
+  // When transports were refreshed (stay/flight changed), the old transport id
+  // may no longer exist — let pickPreferred/defaultLiveSelections choose again.
+  if (refreshedTransports?.length && !incomingSelections.transport) {
+    const transportPart = parts.find((p) => p.key === "transport");
+    if (!transportPart?.options.some((o) => o.id === requested.transport)) {
+      const liveTransfers = transportPart?.options.filter((o) => o.category === "transfer") ?? [];
+      const pool = liveTransfers.length ? liveTransfers : (transportPart?.options ?? []);
+      const cheapest = [...pool].sort((a, b) => a.price - b.price)[0];
+      if (cheapest) requested.transport = cheapest.id;
+    }
+  }
 
   requested = pickPreferred(
     parts,
@@ -892,13 +1347,7 @@ export function applyChanges(
     const stayPart = parts.find((p) => p.key === "stay");
     if (stayPart) {
       const matching = stayPart.options
-        .filter((option) =>
-          stayFeatures.every((feature) =>
-            (option.features ?? []).some((tag) =>
-              tag.toLowerCase().includes(feature),
-            ),
-          ),
-        )
+        .filter((option) => stayFeatures.every((feature) => matchesStayFeature(option, feature)))
         .sort((a, b) => a.price - b.price);
       const currentHasAll = matching.some((m) => m.id === requested.stay);
       if (matching.length && !currentHasAll) requested.stay = matching[0].id;
@@ -906,6 +1355,7 @@ export function applyChanges(
   }
 
   const selections = fitSelections(parts, budget, requested);
+  const syncedParts = applyRoomSelection(parts, selections);
   const summary =
     changes.summary?.trim() ||
     changes.note?.trim() ||
@@ -918,12 +1368,15 @@ export function applyChanges(
     country: nextInfo.country,
     city: nextInfo.city,
     nights,
+    checkIn,
+    checkOut,
     budget,
     summary,
-    parts,
+    parts: syncedParts,
     selections,
     preferences: mergedPreferences,
-    total: computeTotal(parts, selections),
+    total: computeTotal(syncedParts, selections),
+    live,
     updatedAt: new Date().toISOString(),
   };
 }

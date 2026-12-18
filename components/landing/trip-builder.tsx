@@ -526,7 +526,7 @@ export function TripBuilder() {
     <div className="relative mt-14 w-full max-w-5xl">
       {/* Sticker callout — stuck on the corner of the demo */}
       <div className="relative z-10 mb-[-14px] flex justify-center sm:mb-[-18px]">
-        <div className="sticker-float inline-flex items-center gap-2 rounded-full border-[3px] border-white bg-[#f2a93b] px-3.5 py-1.5 font-display text-[11px] font-bold tracking-[0.06em] text-ink uppercase shadow-[0_10px_24px_-10px_rgb(43_33_27/0.45),0_0_0_1px_rgb(43_33_27/0.08)] [--sticker-rotate:-3deg] sm:px-4 sm:py-2 sm:text-xs">
+        <div className="sticker-float inline-flex items-center gap-2 rounded-full border-[3px] border-white bg-lagoon-300 px-3.5 py-1.5 font-display text-[11px] font-bold tracking-[0.06em] text-ink uppercase shadow-[0_10px_24px_-10px_rgb(30_22_17/0.45),0_0_0_1px_rgb(30_22_17/0.08)] [--sticker-rotate:-3deg] sm:px-4 sm:py-2 sm:text-xs">
           <svg
             viewBox="0 0 64 64"
             aria-hidden="true"
@@ -541,7 +541,7 @@ export function TripBuilder() {
           <svg
             viewBox="0 0 64 64"
             aria-hidden="true"
-            className="size-3 shrink-0 text-terracotta"
+            className="size-3 shrink-0 text-lagoon-deep"
           >
             <path
               d="M32 4c2.4 15 8.6 23.6 28 28-19.4 4.4-25.6 13-28 28-2.4-15-8.6-23.6-28-28 19.4-4.4 25.6-13 28-28Z"
@@ -554,17 +554,23 @@ export function TripBuilder() {
       <div
         ref={rootRef}
         id="budget"
-        className="relative w-full scroll-mt-28 overflow-hidden rounded-2xl border border-white/10 bg-[#0a0a0b] text-left text-white"
+        className="relative w-full scroll-mt-28 overflow-hidden rounded-2xl border border-line-dark bg-ink-950 text-left text-white"
         aria-label="Interactive trip budget demo"
       >
         {/* Header strip */}
-        <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-3 sm:px-6">
+        <div className="flex items-center justify-between gap-3 border-b border-line-dark px-5 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <span className="text-sm font-semibold tracking-tight text-white">
-              doable<span className="text-white/40">.</span>
+            <span className="inline-flex items-center gap-1.5 font-display text-sm font-semibold tracking-[-0.02em] text-white">
+              <svg viewBox="0 0 32 32" aria-hidden="true" className="size-5 shrink-0 text-on-dark">
+                <rect x="1" y="1" width="30" height="30" rx="9" fill="currentColor" />
+                <path d="M8.5 21.5c2.4 0 3.4-2.6 4.2-5 1-3 2.3-5.5 5.3-5.5 1.6 0 2.6.8 3.4 1.9" fill="none" stroke="var(--lagoon-300)" strokeWidth="2.2" strokeLinecap="round" />
+                <circle cx="9" cy="21.5" r="2" fill="var(--lagoon-300)" />
+                <path d="M18.4 20.8l2.3 2.3 4.4-4.9" fill="none" stroke="#0b161c" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              doable<span className="text-lagoon-300">.</span>
             </span>
             <span className="h-3 w-px bg-white/15" aria-hidden="true" />
-            <span className="font-mono text-[10px] tracking-[0.12em] text-white/45 uppercase">
+            <span className="font-mono text-[10px] tracking-[0.12em] text-on-dark-subtle uppercase">
               London → Lisbon · 5 nights
             </span>
           </div>
@@ -573,7 +579,7 @@ export function TripBuilder() {
               type="button"
               onClick={() => void runDemo()}
               disabled={isPlaying}
-              className="focus-ring inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 font-mono text-[10px] tracking-[0.1em] text-white/50 uppercase transition-colors hover:text-white disabled:opacity-40"
+              className="focus-ring inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 font-mono text-[10px] tracking-[0.1em] text-on-dark-subtle uppercase transition-colors hover:text-white disabled:opacity-40"
             >
               <RotateCcw
                 aria-hidden="true"
@@ -585,7 +591,7 @@ export function TripBuilder() {
         </div>
 
         {/* Three columns — fixed height on desktop, options accordion inside */}
-        <div className="grid divide-y divide-white/10 lg:h-[34.5rem] lg:grid-cols-[0.82fr_1.02fr_1.16fr] lg:divide-x lg:divide-y-0">
+        <div className="grid divide-y divide-line-dark lg:h-[34.5rem] lg:grid-cols-[0.82fr_1.02fr_1.16fr] lg:divide-x lg:divide-y-0">
           <div
             data-guide="budget"
             className="relative"
@@ -659,7 +665,7 @@ export function TripBuilder() {
               height: anchor.height,
             }}
           >
-            <div className="absolute inset-x-2 inset-y-2 rounded-xl ring-2 ring-[#f2a93b]/75 ring-offset-2 ring-offset-[#0a0a0b]" />
+            <div className="absolute inset-x-2 inset-y-2 rounded-xl ring-2 ring-lagoon-300/75 ring-offset-2 ring-offset-ink-950" />
           </div>
         ) : null}
 
@@ -667,15 +673,15 @@ export function TripBuilder() {
         {!guideDismissed ? (
           <div
             aria-live="polite"
-            className="flex flex-col gap-2.5 border-t border-white/10 bg-[#13100e] px-5 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-6"
+            className="flex flex-col gap-2.5 border-t border-line-dark bg-ink-900 px-5 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-6"
           >
-            <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[10px] tracking-[0.14em] text-[#f2a93b] uppercase">
+            <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[10px] tracking-[0.14em] text-lagoon-300 uppercase">
               <Lightbulb aria-hidden="true" className="size-3.5" />
               Tip {guideStep + 1} of {GUIDES.length}
             </span>
             <p
               key={guideStep}
-              className="guide-text-in min-w-0 flex-1 text-xs leading-relaxed font-medium text-white/90"
+              className="guide-text-in min-w-0 flex-1 text-xs leading-relaxed font-medium text-on-dark"
             >
               {guide.text}
             </p>
@@ -690,7 +696,7 @@ export function TripBuilder() {
                     className={cn(
                       "focus-ring h-1.5 rounded-full transition-all",
                       index === guideStep
-                        ? "w-5 bg-[#f2a93b]"
+                        ? "w-5 bg-lagoon-300"
                         : "w-1.5 bg-white/25 hover:bg-white/50",
                     )}
                   />
@@ -699,7 +705,7 @@ export function TripBuilder() {
               <button
                 type="button"
                 onClick={() => setGuideDismissed(true)}
-                className="focus-ring rounded-md px-1.5 py-1 font-mono text-[10px] tracking-[0.1em] text-white/45 uppercase transition-colors hover:text-white"
+                className="focus-ring rounded-md px-1.5 py-1 font-mono text-[10px] tracking-[0.1em] text-on-dark-subtle uppercase transition-colors hover:text-white"
               >
                 Got it
               </button>

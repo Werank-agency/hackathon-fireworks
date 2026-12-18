@@ -15,7 +15,7 @@ export function GoogleButton() {
         router.push("/auth/google");
       }}
       disabled={loading}
-      className="focus-ring inline-flex h-12 w-full items-center justify-center gap-3 rounded-lg bg-ink text-sm font-semibold text-white shadow-[0_8px_20px_-10px_rgb(43_33_27/0.55)] transition-colors hover:bg-[#3a2c24] disabled:cursor-wait disabled:opacity-70"
+      className="focus-ring inline-flex h-12 w-full items-center justify-center gap-3 rounded-lg bg-ink text-sm font-semibold text-white shadow-[0_8px_20px_-10px_rgb(30_22_17/0.55)] transition-colors hover:bg-ink-800 disabled:cursor-wait disabled:opacity-70"
     >
       {loading ? (
         <span

@@ -68,15 +68,15 @@ export function BudgetPanel({
       <p
         className={cn(
           "font-mono text-[11px] tracking-[0.14em] uppercase transition-colors",
-          active ? "text-white" : "text-white/45",
+          active ? "text-white" : "text-on-dark-subtle",
         )}
       >
         01 — Budget
       </p>
 
-      <p className="mt-5 text-xs text-white/45">Whole trip</p>
-      <p className="mt-1 font-display text-4xl font-semibold tracking-tight text-white tabular-nums sm:text-[2.75rem] sm:leading-none">
-        <span className="text-white/40">$</span>
+      <p className="mt-5 text-xs text-on-dark-subtle">Whole trip</p>
+      <p className="mt-1 font-price text-4xl font-semibold tracking-tight text-white tabular-nums sm:text-[2.75rem] sm:leading-none">
+        <span className="text-on-dark-subtle">$</span>
         <AnimatedNumber value={budget} />
       </p>
 
@@ -95,7 +95,7 @@ export function BudgetPanel({
           aria-valuetext={`$${budget.toLocaleString("en-US")}`}
           className="h-1 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-white"
         />
-        <div className="mt-2 flex justify-between font-mono text-[10px] text-white/35 tabular-nums">
+        <div className="mt-2 flex justify-between font-mono text-[10px] text-on-dark-faint tabular-nums">
           <span>${MIN_BUDGET}</span>
           <span>${MAX_BUDGET.toLocaleString("en-US")}</span>
         </div>
@@ -114,7 +114,7 @@ export function BudgetPanel({
                 "focus-ring rounded-md border px-2 py-1 font-mono text-[10px] font-medium tabular-nums transition-colors",
                 selected
                   ? "border-white bg-white text-black"
-                  : "border-white/15 text-white/60 hover:border-white/50 hover:text-white",
+                  : "border-line-dark text-on-dark-subtle hover:border-white/50 hover:text-white",
               )}
             >
               ${preset.toLocaleString("en-US")}
@@ -125,10 +125,10 @@ export function BudgetPanel({
 
       <div className="mt-auto pt-8">
         <div className="flex items-baseline justify-between gap-3">
-          <span className="font-mono text-[10px] tracking-[0.12em] text-white/40 uppercase">
+          <span className="font-mono text-[10px] tracking-[0.12em] text-on-dark-subtle uppercase">
             Allocated
           </span>
-          <span className="font-mono text-[10px] text-white/40 tabular-nums">
+          <span className="font-mono text-[10px] text-on-dark-subtle tabular-nums">
             ${total.toLocaleString("en-US")} of $
             {budget.toLocaleString("en-US")}
           </span>
@@ -159,7 +159,7 @@ export function BudgetPanel({
           className={cn(
             "mt-3 inline-flex items-center gap-1.5 font-mono text-[11px] tabular-nums",
             total === 0
-              ? "text-white/40"
+              ? "text-on-dark-subtle"
               : fits
                 ? "text-white"
                 : "text-white",

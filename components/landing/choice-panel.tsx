@@ -14,6 +14,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import type { PartKey, TripOption, TripPart } from "@/lib/trip-options";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 const PART_ICONS: Record<PartKey, typeof Plane> = {
@@ -66,8 +67,8 @@ function OptionRow({
         selected
           ? "border-white bg-white text-black"
           : affordable
-            ? "border-white/10 text-white hover:border-white/45"
-            : "cursor-not-allowed border-white/[0.06] text-white/25",
+            ? "border-line-dark text-white hover:border-white/45"
+            : "cursor-not-allowed border-line-dark text-on-dark-faint",
       )}
     >
       {showImage ? (
@@ -106,8 +107,8 @@ function OptionRow({
                 selected
                   ? "text-black/60"
                   : affordable
-                    ? "text-white/45"
-                    : "text-white/25",
+                    ? "text-on-dark-subtle"
+                    : "text-on-dark-faint",
               )}
             >
               {affordable
@@ -126,8 +127,8 @@ function OptionRow({
                 selected
                   ? "text-black/60"
                   : affordable
-                    ? "text-white/45"
-                    : "text-white/25",
+                    ? "text-on-dark-subtle"
+                    : "text-on-dark-faint",
               )}
             >
               {affordable
@@ -138,7 +139,7 @@ function OptionRow({
         )}
       </span>
 
-      <span className="shrink-0 font-display text-xs font-semibold tabular-nums">
+      <span className="shrink-0 font-price text-xs font-semibold tabular-nums">
         ${option.price}
       </span>
 
@@ -150,7 +151,7 @@ function OptionRow({
             ? "border-black bg-black text-white"
             : affordable
               ? "border-white/25"
-              : "border-white/10",
+              : "border-line-dark",
         )}
       >
         {selected ? (
@@ -181,15 +182,20 @@ export function ChoicePanel({
   return (
     <div className="flex h-full flex-col p-5 sm:p-6">
       <div className="flex items-baseline justify-between gap-3">
-        <p className="font-mono text-[11px] tracking-[0.14em] text-white/45 uppercase">
+        <p className="font-mono text-[11px] tracking-[0.14em] text-on-dark-subtle uppercase">
           03 — Choose
         </p>
-        <span className="font-mono text-[10px] text-white/35">
+        <span className="font-mono text-[10px] text-on-dark-faint">
           {Object.keys(selections).length} of {parts.length} picked
         </span>
       </div>
 
-      <div className="mt-2 min-h-0 flex-1 space-y-0.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <ScrollArea
+        tone="dark"
+        className="mt-2 min-h-0 flex-1"
+        viewportClassName="pr-1"
+        contentClassName="space-y-0.5"
+      >
         {parts.map((part) => {
           const Icon = PART_ICONS[part.key];
           const chosen = part.options.find(
@@ -208,8 +214,8 @@ export function ChoicePanel({
               className={cn(
                 "rounded-lg border transition-colors",
                 isOpen
-                  ? "border-white/15 bg-white/[0.02]"
-                  : "border-transparent hover:border-white/[0.08]",
+                  ? "border-line-dark bg-white/[0.02]"
+                  : "border-transparent hover:border-line-dark",
                 !isUnlocked && "opacity-40",
               )}
             >
@@ -225,7 +231,7 @@ export function ChoicePanel({
                     "grid size-6 shrink-0 place-items-center rounded-md border",
                     chosen
                       ? "border-white bg-white text-black"
-                      : "border-white/12 text-white/60",
+                      : "border-line-dark text-on-dark-subtle",
                   )}
                 >
                   {chosen ? (
@@ -240,7 +246,7 @@ export function ChoicePanel({
                 </span>
 
                 <span className="min-w-0 flex-1">
-                  <span className="block font-mono text-[10px] tracking-[0.12em] text-white/40 uppercase">
+                  <span className="block font-mono text-[10px] tracking-[0.12em] text-on-dark-subtle uppercase">
                     {part.label}
                   </span>
                   <AnimatePresence mode="wait" initial={false}>
@@ -252,7 +258,7 @@ export function ChoicePanel({
                       transition={{ duration: 0.14 }}
                       className={cn(
                         "block truncate text-xs",
-                        chosen ? "font-medium text-white" : "text-white/40",
+                        chosen ? "font-medium text-white" : "text-on-dark-subtle",
                       )}
                     >
                       {chosen
@@ -265,7 +271,7 @@ export function ChoicePanel({
                 </span>
 
                 {chosen && (
-                  <span className="shrink-0 font-display text-sm font-semibold text-white tabular-nums">
+                  <span className="shrink-0 font-price text-sm font-semibold text-white tabular-nums">
                     ${chosen.price}
                   </span>
                 )}
@@ -274,7 +280,7 @@ export function ChoicePanel({
                   <ChevronDown
                     aria-hidden="true"
                     className={cn(
-                      "size-3.5 shrink-0 text-white/35 transition-transform",
+                      "size-3.5 shrink-0 text-on-dark-faint transition-transform",
                       isOpen && "rotate-180",
                     )}
                   />
@@ -303,7 +309,7 @@ export function ChoicePanel({
                         />
                       ))}
                       {lockedCount > 0 && (
-                        <p className="inline-flex items-center gap-1.5 pt-0.5 text-[10px] text-white/35">
+                        <p className="inline-flex items-center gap-1.5 pt-0.5 text-[10px] text-on-dark-faint">
                           <Lock aria-hidden="true" className="size-2.5" />
                           {lockedCount === 1
                             ? "1 option is locked — it would go over your budget."
@@ -317,11 +323,11 @@ export function ChoicePanel({
             </div>
           );
         })}
-      </div>
+      </ScrollArea>
 
-      <div className="mt-3 flex items-end justify-between gap-3 border-t border-dashed border-white/15 pt-3">
+      <div className="mt-3 flex items-end justify-between gap-3 border-t border-dashed border-line-dark pt-3">
         <div>
-          <p className="font-mono text-[10px] tracking-[0.12em] text-white/40 uppercase">
+          <p className="font-mono text-[10px] tracking-[0.12em] text-on-dark-subtle uppercase">
             Whole trip
           </p>
           {hasSelection && fits ? (
@@ -335,13 +341,13 @@ export function ChoicePanel({
               Over budget by ${Math.abs(remaining).toLocaleString("en-US")}
             </p>
           ) : (
-            <p className="mt-1 text-[11px] text-white/40">
+            <p className="mt-1 text-[11px] text-on-dark-subtle">
               Pick options to see your total
             </p>
           )}
         </div>
-        <p className="font-display text-3xl font-semibold tracking-tight text-white tabular-nums">
-          <span className="text-white/40">$</span>
+        <p className="font-price text-3xl font-semibold tracking-tight text-white tabular-nums">
+          <span className="text-on-dark-subtle">$</span>
           {total.toLocaleString("en-US")}
         </p>
       </div>

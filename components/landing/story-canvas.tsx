@@ -13,10 +13,10 @@ type StoryCanvasProps = {
   reducedMotion: boolean;
 };
 
-const INK = "43,33,27";
-const ORANGE = "180,71,31";
-const SAGE = "61,107,90";
-const HONEY = "217,154,43";
+const INK = "11,22,28";
+const ORANGE = "11,126,108";
+const INK_MID = "51,69,77";
+const TERRA_LIGHT = "111,221,196";
 
 const COS = Math.cos(Math.PI / 6);
 
@@ -27,7 +27,7 @@ function rgba(rgb: string, a: number) {
 function fontStack() {
   if (typeof window === "undefined") return "sans-serif";
   const value = getComputedStyle(document.documentElement)
-    .getPropertyValue("--font-bricolage")
+    .getPropertyValue("--font-sora")
     .trim();
   return value || "sans-serif";
 }
@@ -235,8 +235,8 @@ function drawBudgetScene(
   const totalW = 4.5;
   const segments = [
     { share: 0.36, rgb: ORANGE },
-    { share: 0.08, rgb: HONEY },
-    { share: 0.38, rgb: SAGE },
+    { share: 0.08, rgb: TERRA_LIGHT },
+    { share: 0.38, rgb: INK_MID },
     { share: 0.06, rgb: ORANGE },
   ];
   const gap = 0.06;
@@ -337,7 +337,7 @@ function drawBudgetScene(
   const barW = Math.max(18, w * 0.045);
   const barH = Math.max(2, w * 0.0045);
   const itemGap = Math.max(14, w * 0.03);
-  const items = [ORANGE, SAGE, HONEY];
+  const items = [ORANGE, INK_MID, TERRA_LIGHT];
   const itemW = dotR * 2 + barW + 6;
   const groupW = items.length * itemW + (items.length - 1) * itemGap;
   let lx = w / 2 - groupW / 2;
@@ -526,7 +526,7 @@ function drawTotalScene(
 
   const plates = [
     { label: "FLIGHT", price: "$270" },
-    { label: "TAXI", price: "$60" },
+    { label: "TRANSPORT", price: "$60" },
     { label: "STAY", price: "$345" },
     { label: "EXPERIENCE", price: "$75" },
   ];

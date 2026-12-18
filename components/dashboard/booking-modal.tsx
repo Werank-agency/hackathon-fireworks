@@ -3,8 +3,8 @@
 import { useEffect, useMemo } from "react";
 import {
   BedDouble,
+  Bus,
   CalendarDays,
-  CarTaxiFront,
   Check,
   Lock,
   MapPin,
@@ -22,6 +22,7 @@ import type {
 import { experienceIdsOf } from "@/lib/journey-engine";
 import { providerById, type Provider } from "@/lib/providers";
 import { ProviderMark } from "@/components/dashboard/provider-mark";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 const PART_META: Record<
@@ -29,7 +30,7 @@ const PART_META: Record<
   { label: string; icon: typeof Plane }
 > = {
   flight: { label: "Flight", icon: Plane },
-  transport: { label: "Taxi & transfers", icon: CarTaxiFront },
+  transport: { label: "Transportation", icon: Bus },
   stay: { label: "Stay", icon: BedDouble },
   experience: { label: "Experiences", icon: Ticket },
 };
@@ -106,11 +107,11 @@ export function BookingModal({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="modal-in flex max-h-[94svh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-ink/10 bg-white text-ink shadow-[0_30px_80px_-30px_rgb(43_33_27/0.45)] sm:max-h-[90svh] sm:rounded-2xl">
+      <div className="modal-in flex max-h-[94svh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-line bg-white text-ink shadow-[0_30px_80px_-30px_rgb(30_22_17/0.45)] sm:max-h-[90svh] sm:rounded-2xl">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-ink/[0.07] px-5 pt-5 pb-4 sm:px-7 sm:pt-6">
+        <div className="flex items-start justify-between gap-4 border-b border-line px-5 pt-5 pb-4 sm:px-7 sm:pt-6">
           <div className="min-w-0">
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.16em] text-terracotta-deep uppercase">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.16em] text-lagoon-deep uppercase">
               <Sparkles aria-hidden="true" className="size-3" />
               Review &amp; book
             </p>
@@ -120,13 +121,13 @@ export function BookingModal({
             >
               {plan.origin} → {plan.city}
             </h2>
-            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink/55">
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3">
               <span className="inline-flex items-center gap-1.5">
-                <MapPin aria-hidden="true" className="size-3.5 text-terracotta" />
+                <MapPin aria-hidden="true" className="size-3.5 text-lagoon" />
                 {plan.city}, {plan.country}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <CalendarDays aria-hidden="true" className="size-3.5 text-terracotta" />
+                <CalendarDays aria-hidden="true" className="size-3.5 text-lagoon" />
                 {plan.nights} nights
               </span>
             </p>
@@ -135,38 +136,38 @@ export function BookingModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="focus-ring grid size-8 shrink-0 place-items-center rounded-lg text-ink/50 transition-colors hover:bg-cream hover:text-ink"
+            className="focus-ring grid size-8 shrink-0 place-items-center rounded-lg text-ink-3 transition-colors hover:bg-cream hover:text-ink"
           >
             <X aria-hidden="true" className="size-4" />
           </button>
         </div>
 
         {/* Summary strip — 3 clean numbers */}
-        <div className="grid grid-cols-3 divide-x divide-ink/[0.07] border-b border-ink/[0.07] bg-cream/50">
+        <div className="grid grid-cols-3 divide-x divide-line border-b border-line bg-cream/50">
           <div className="px-5 py-3 sm:px-7">
-            <p className="text-[10px] font-semibold tracking-[0.14em] text-ink/40 uppercase">
+            <p className="text-[10px] font-semibold tracking-[0.14em] text-ink-3 uppercase">
               Whole trip
             </p>
-            <p className="mt-0.5 font-display text-2xl font-semibold text-ink tabular-nums">
+            <p className="mt-0.5 font-price text-2xl font-semibold text-ink tabular-nums">
               {money(plan.total)}
             </p>
           </div>
           <div className="px-4 py-3">
-            <p className="text-[10px] font-semibold tracking-[0.14em] text-ink/40 uppercase">
+            <p className="text-[10px] font-semibold tracking-[0.14em] text-ink-3 uppercase">
               Budget
             </p>
-            <p className="mt-0.5 font-display text-2xl font-semibold text-ink/60 tabular-nums">
+            <p className="mt-0.5 font-price text-2xl font-semibold text-ink-3 tabular-nums">
               {money(plan.budget)}
             </p>
           </div>
           <div className="px-4 py-3">
-            <p className="text-[10px] font-semibold tracking-[0.14em] text-ink/40 uppercase">
+            <p className="text-[10px] font-semibold tracking-[0.14em] text-ink-3 uppercase">
               {left >= 0 ? "Left over" : "Over"}
             </p>
             <p
               className={cn(
-                "mt-0.5 font-display text-2xl font-semibold tabular-nums",
-                left >= 0 ? "text-sage-deep" : "text-terracotta-deep",
+                "mt-0.5 font-price text-2xl font-semibold tabular-nums",
+                left >= 0 ? "text-ink-800" : "text-lagoon-deep",
               )}
             >
               {money(Math.abs(left))}
@@ -175,7 +176,10 @@ export function BookingModal({
         </div>
 
         {/* Body — one tidy card per booking item */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-7 sm:py-5">
+        <ScrollArea
+          className="min-h-0 flex-1"
+          viewportClassName="px-5 py-4 sm:px-7 sm:py-5"
+        >
           <div className="space-y-2.5">
             {groups.map(({ part, options, providers }) => {
               const meta = PART_META[part.key];
@@ -184,27 +188,27 @@ export function BookingModal({
               return (
                 <section
                   key={part.key}
-                  className="overflow-hidden rounded-2xl border border-ink/[0.08]"
+                  className="overflow-hidden rounded-2xl border border-line"
                 >
                   {/* Section header */}
                   <div className="flex items-center justify-between gap-3 bg-cream/60 px-4 py-2.5">
-                    <span className="inline-flex items-center gap-2 text-[10px] font-semibold tracking-[0.14em] text-ink/50 uppercase">
-                      <span className="grid size-5 place-items-center rounded-md bg-clay text-terracotta-deep">
+                    <span className="inline-flex items-center gap-2 text-[10px] font-semibold tracking-[0.14em] text-ink-3 uppercase">
+                      <span className="grid size-5 place-items-center rounded-md bg-clay text-lagoon-deep">
                         <Icon aria-hidden="true" className="size-3" />
                       </span>
                       {meta.label}
                       {multiple && (
-                        <span className="rounded-full bg-ink/[0.07] px-1.5 py-0.5 font-mono text-[9px] text-ink/55 normal-case">
+                        <span className="rounded-full bg-line px-1.5 py-0.5 font-mono text-[9px] text-ink-3 normal-case">
                           {options.length} selected
                         </span>
                       )}
                     </span>
-                    <span className="shrink-0 font-mono text-xs font-semibold text-ink/70 tabular-nums">
+                    <span className="shrink-0 font-price text-xs font-semibold text-ink-2 tabular-nums">
                       {money(options.reduce((sum, o) => sum + o.price, 0))}
                     </span>
                   </div>
 
-                  <div className="divide-y divide-ink/[0.06] bg-white">
+                  <div className="divide-y divide-line bg-white">
                     {options.map((option) => {
                       const provider = option.provider
                         ? providerById(option.provider)
@@ -218,7 +222,7 @@ export function BookingModal({
                             <p className="text-sm font-semibold leading-snug text-ink">
                               {option.name}
                             </p>
-                            <p className="mt-0.5 text-xs leading-snug text-ink/55">
+                            <p className="mt-0.5 text-xs leading-snug text-ink-3">
                               {option.detail}
                             </p>
                             {(option.meta?.length || option.features?.length) && (
@@ -226,7 +230,7 @@ export function BookingModal({
                                 {(option.meta ?? []).slice(0, 4).map((item) => (
                                   <span
                                     key={item}
-                                    className="rounded-md bg-cream px-1.5 py-0.5 text-[10px] font-medium text-ink/60"
+                                    className="rounded-md bg-cream px-1.5 py-0.5 text-[10px] font-medium text-ink-3"
                                   >
                                     {item}
                                   </span>
@@ -234,7 +238,7 @@ export function BookingModal({
                                 {(option.features ?? []).slice(0, 3).map((f) => (
                                   <span
                                     key={f}
-                                    className="rounded-full bg-sage-mist px-2 py-0.5 text-[10px] font-semibold text-sage-deep"
+                                    className="rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-semibold text-ink-800"
                                   >
                                     {f}
                                   </span>
@@ -242,23 +246,23 @@ export function BookingModal({
                               </div>
                             )}
                             {option.location && (
-                              <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-ink/55">
+                              <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-ink-3">
                                 <MapPin
                                   aria-hidden="true"
-                                  className="size-3 shrink-0 text-terracotta"
+                                  className="size-3 shrink-0 text-lagoon"
                                 />
                                 <span className="truncate">{option.location}</span>
                               </p>
                             )}
                           </div>
                           <div className="flex shrink-0 flex-col items-end gap-1.5">
-                            <span className="font-mono text-sm font-semibold text-ink tabular-nums">
+                            <span className="font-price text-sm font-semibold text-ink tabular-nums">
                               {money(option.price)}
                             </span>
                             {provider && (
-                              <span className="inline-flex items-center gap-1.5 rounded-full border border-ink/[0.08] bg-white px-2 py-1">
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-2 py-1">
                                 <ProviderMark provider={provider} size="xs" />
-                                <span className="text-[10px] font-semibold text-ink/65">
+                                <span className="text-[10px] font-semibold text-ink-2">
                                   {provider.name}
                                 </span>
                               </span>
@@ -270,20 +274,20 @@ export function BookingModal({
                   </div>
 
                   {providers.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 border-t border-ink/[0.06] bg-cream/40 px-4 py-2">
-                      <span className="text-[10px] font-semibold tracking-[0.12em] text-ink/40 uppercase">
+                    <div className="flex flex-wrap items-center gap-1.5 border-t border-line bg-cream/40 px-4 py-2">
+                      <span className="text-[10px] font-semibold tracking-[0.12em] text-ink-3 uppercase">
                         Booked through
                       </span>
                       {providers.map((provider) => (
                         <span
                           key={provider.id}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-white px-2 py-0.5 shadow-[0_1px_2px_rgb(43_33_27/0.05)]"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-white px-2 py-0.5 shadow-[0_1px_2px_rgb(30_22_17/0.05)]"
                         >
                           <ProviderMark provider={provider} size="xs" />
-                          <span className="text-[10px] font-semibold text-ink/70">
+                          <span className="text-[10px] font-semibold text-ink-2">
                             {provider.name}
                           </span>
-                          <Check aria-hidden="true" className="size-2.5 text-sage" />
+                          <Check aria-hidden="true" className="size-2.5 text-ink-700" />
                         </span>
                       ))}
                     </div>
@@ -292,12 +296,12 @@ export function BookingModal({
               );
             })}
           </div>
-        </div>
+        </ScrollArea>
 
         {/* Footer — single clear CTA */}
-        <div className="border-t border-ink/[0.07] bg-cream/60 px-5 py-4 sm:px-7 sm:py-5">
+        <div className="border-t border-line bg-cream/60 px-5 py-4 sm:px-7 sm:py-5">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <p className="text-xs text-ink/55">
+            <p className="text-xs text-ink-3">
               <span className="font-semibold text-ink">{itemCount} items</span>{" "}
               across{" "}
               <span className="font-semibold text-ink">
@@ -307,7 +311,7 @@ export function BookingModal({
             <p
               className={cn(
                 "inline-flex items-center gap-1 text-xs font-medium",
-                left >= 0 ? "text-sage-deep" : "text-terracotta-deep",
+                left >= 0 ? "text-ink-800" : "text-lagoon-deep",
               )}
             >
               <Check aria-hidden="true" className="size-3.5" />
@@ -321,14 +325,16 @@ export function BookingModal({
             disabled
             aria-disabled="true"
             title="Live booking will be enabled once provider APIs are connected"
-            className="mt-3 flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-ink/10 bg-ink/[0.06] text-sm font-semibold text-ink/50"
+            className="mt-3 flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-line bg-surface-muted text-sm font-semibold text-ink-3"
           >
             <Lock aria-hidden="true" className="size-4" />
             Coming soon — once we connect to their live APIs
           </button>
-          <p className="mt-2 text-center text-[10px] leading-relaxed text-ink/40">
-            Prices are illustrative while live inventory is connected. You will
-            be able to confirm each booking with the providers above from here.
+          <p className="mt-2 text-center text-[10px] leading-relaxed text-ink-3">
+            Stays, transportation and experiences are live Hotelbeds availability
+            from the test environment (prices converted to USD at demo rates);
+            flights come from live Duffel availability (test mode). Booking
+            confirmation is not enabled yet.
           </p>
         </div>
       </div>

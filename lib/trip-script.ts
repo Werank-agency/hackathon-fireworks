@@ -41,7 +41,7 @@ export const SEARCH_STEPS: SearchStep[] = [
     id: "transport",
     part: "transport",
     label: "Checking airport transfers",
-    detail: "Taxi vs metro vs transfer · 6 options",
+    detail: "Transfers vs metro vs car hire · 6 options",
     meta: "0.5s",
     runMs: 280,
   },

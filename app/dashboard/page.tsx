@@ -45,7 +45,7 @@ function DashboardFallback() {
       <div className="flex flex-col items-center gap-3 text-ink/50">
         <span
           aria-hidden="true"
-          className="size-5 animate-spin rounded-full border-2 border-ink/20 border-t-terracotta"
+          className="size-5 animate-spin rounded-full border-2 border-ink/20 border-t-lagoon"
         />
         <p className="text-xs font-medium tracking-[0.14em] uppercase">
           Opening your workspace

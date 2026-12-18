@@ -24,7 +24,7 @@ export function ProviderMark({
       aria-hidden="true"
       title={p.name}
       className={cn(
-        "inline-grid shrink-0 place-items-center rounded-[5px] font-display font-bold text-white shadow-[0_1px_2px_rgb(43_33_27/0.2)]",
+        "inline-grid shrink-0 place-items-center rounded-[5px] font-display font-bold text-white shadow-[0_1px_2px_rgb(30_22_17/0.2)]",
         dims,
         className,
       )}
@@ -47,7 +47,7 @@ export function ProviderLabel({
   return (
     <span className={cn("inline-flex items-center gap-1.5", className)}>
       <ProviderMark provider={p} size="xs" />
-      <span className="text-[10px] font-semibold tracking-[0.02em] text-ink/50">
+      <span className="text-[10px] font-semibold tracking-[0.02em] text-ink-3">
         {p.name}
       </span>
     </span>

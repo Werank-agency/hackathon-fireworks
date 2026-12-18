@@ -39,9 +39,11 @@ import {
 } from "@/components/dashboard/option-cards";
 import { ProviderMark } from "@/components/dashboard/provider-mark";
 import { useJourneysRealtime } from "@/components/dashboard/use-journeys-realtime";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { sortJourneys } from "@/lib/journey-record";
 import { providersForPart } from "@/lib/providers";
-import { applyChanges, experienceIdsOf, findCityMention } from "@/lib/journey-engine";
+import { applyChanges, experienceIdsOf, findCityMention, roomOf } from "@/lib/journey-engine";
+import { defaultCheckIn, isValidISODate, normalizeCheckIn } from "@/lib/dates";
 import type {
   DashboardUser,
   JourneyPartKey,
@@ -121,11 +123,27 @@ export function ChatWorkspace({
   const planRef = useRef<JourneyPlan | null>(null);
   const pendingPlanRef = useRef<JourneyPlan | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  /** The scrollable chat container (we scroll this directly, never the window). */
+  const scrollRef = useRef<HTMLDivElement>(null);
+  /**
+   * Sticky-bottom: auto-follow new output only while the user is already near
+   * the bottom. If they scroll up to read, the view stays put until they return.
+   */
+  const stickToBottomRef = useRef(true);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const autoSentRef = useRef<string | null>(null);
-  const pendingPromptRef = useRef<{ journeyId: string; text: string } | null>(
-    null,
-  );
+  const pendingPromptRef = useRef<{
+    journeyId: string;
+    text: string;
+    homeLocation?: { label: string; address?: string; lat?: number; lng?: number };
+  } | null>(null);
+  /** Home pickup point captured in the create-journey modal. */
+  const homeLocationRef = useRef<{
+    label: string;
+    address?: string;
+    lat?: number;
+    lng?: number;
+  } | null>(null);
 
   const busyRef = useRef(false);
 
@@ -255,13 +273,14 @@ export function ChatWorkspace({
   });
 
   const sendText = useCallback(
-    (text: string) =>
+    (text: string, homeOverride?: { label: string; address?: string; lat?: number; lng?: number } | null) =>
       sendMessage(
         { text },
         {
           body: {
             journeyId: activeIdRef.current,
             plan: planRef.current,
+            homeLocation: homeOverride ?? planRef.current?.preferences?.homeLocation ?? homeLocationRef.current ?? undefined,
           },
         },
       ),
@@ -275,18 +294,39 @@ export function ChatWorkspace({
     if (pending.journeyId !== activeId) return;
     pendingPromptRef.current = null;
     autoSentRef.current = pending.journeyId;
-    void sendText(pending.text);
+    void sendText(pending.text, pending.homeLocation);
   }, [activeId, busy, sendText]);
 
+  /** Marks whether the chat is scrolled close enough to the bottom to follow along. */
+  const updateStickToBottom = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    stickToBottomRef.current = distanceFromBottom < 96;
+  }, []);
+
+  /** Scrolls the chat container to the latest content. */
+  const scrollChatToBottom = useCallback((behavior: ScrollBehavior = "smooth") => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior });
+  }, []);
+
+  // Follow streamed messages / steps only when the user has not scrolled up.
+  // Deliberately excludes option-pick state so selecting a card never yanks
+  // the scroll position while the user is reading higher up.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, steps, busy, pendingPick]);
+    if (!stickToBottomRef.current) return;
+    const frame = requestAnimationFrame(() => scrollChatToBottom("auto"));
+    return () => cancelAnimationFrame(frame);
+  }, [messages, steps, busy, scrollChatToBottom]);
 
   const openJourney = useCallback(
     (journey: JourneySummary) => {
       if (busy) void stop();
       activeIdRef.current = journey.id;
       planRef.current = journey.plan ?? null;
+      homeLocationRef.current = journey.plan?.preferences?.homeLocation ?? null;
       pendingPlanRef.current = null;
       setActiveId(journey.id);
       setMessages(journey.messages ?? []);
@@ -297,14 +337,18 @@ export function ChatWorkspace({
       setSidebarOpen(false);
       setInput("");
       clearError();
+      // Opening a journey should land on its latest message.
+      stickToBottomRef.current = true;
+      requestAnimationFrame(() => scrollChatToBottom("auto"));
     },
-    [busy, stop, setMessages, clearError],
+    [busy, stop, setMessages, clearError, scrollChatToBottom],
   );
 
   const startNewJourney = useCallback(() => {
     if (busy) void stop();
     activeIdRef.current = null;
     planRef.current = null;
+    homeLocationRef.current = null;
     pendingPlanRef.current = null;
     setActiveId(null);
     setMessages([]);
@@ -332,6 +376,7 @@ export function ChatWorkspace({
             city: draft.city,
             nights: draft.nights,
             budget: draft.budget,
+            checkIn: draft.checkIn,
           }),
         });
         if (!response.ok) throw new Error("Could not create journey");
@@ -343,9 +388,21 @@ export function ChatWorkspace({
         activeIdRef.current = journey.id;
         planRef.current = null;
         pendingPlanRef.current = null;
+        const homeLocation = draft.originCoords
+          ? {
+              label: draft.origin,
+              address: draft.originAddress,
+              lat: draft.originCoords.lat,
+              lng: draft.originCoords.lng,
+            }
+          : draft.originAddress
+            ? { label: draft.origin, address: draft.originAddress }
+            : null;
+        homeLocationRef.current = homeLocation;
         pendingPromptRef.current = {
           journeyId: journey.id,
           text: draft.firstMessage,
+          homeLocation: homeLocation ?? undefined,
         };
         setJourneys((prev) => [journey, ...prev.filter((j) => j.id !== journey.id)]);
         setActiveId(journey.id);
@@ -382,6 +439,10 @@ export function ChatWorkspace({
     const origin = originMatch?.[1]?.trim() || "London";
     const city = destination?.city ?? "Lisbon";
     const country = destination?.country ?? "Portugal";
+    const checkInMatch = firstMessage.match(/\b(?:check[- ]?in|departing|on)\s+(\d{4}-\d{2}-\d{2})\b/i);
+    const checkIn = normalizeCheckIn(
+      checkInMatch && isValidISODate(checkInMatch[1]) ? checkInMatch[1] : defaultCheckIn(),
+    );
     try {
       const response = await fetch("/api/journeys", {
         method: "POST",
@@ -393,6 +454,7 @@ export function ChatWorkspace({
           city,
           nights,
           budget,
+          checkIn,
         }),
       });
       if (!response.ok) return null;
@@ -416,6 +478,8 @@ export function ChatWorkspace({
       setInput("");
       setSteps([]);
       clearError();
+      // Sending a message is an explicit "jump to latest" action.
+      stickToBottomRef.current = true;
       requestAnimationFrame(() => inputRef.current?.focus());
       if (!activeIdRef.current) {
         // First message typed straight into the empty state — create the
@@ -428,7 +492,13 @@ export function ChatWorkspace({
           }
           void sendMessage(
             { text: value },
-            { body: { journeyId: id, plan: planRef.current } },
+            {
+              body: {
+                journeyId: id,
+                plan: planRef.current,
+                homeLocation: homeLocationRef.current ?? undefined,
+              },
+            },
           );
         })();
         return;
@@ -481,13 +551,49 @@ export function ChatWorkspace({
       planRef.current = next;
       pendingPlanRef.current = next;
       setPlan(next);
-      setActivePart(part);
+      // Stay is a two-step pick: choose the hotel, then choose the room (the
+      // room list opens under the selected hotel). Flight advances to Stay.
+      if (part === "flight") setActivePart("stay");
+      else setActivePart(part);
       setPendingPick({ part, optionId });
       setSteps([]);
       clearError();
       void sendText(text);
     },
     [busy, sendText, clearError],
+  );
+
+  /**
+   * Switches the room-rate within the selected live stay. This is a pure local
+   * plan update (no agent turn, no Hotelbeds call) persisted via PATCH so the
+   * model can never reinterpret it as a different hotel or transport change.
+   */
+  const selectRoom = useCallback(
+    (optionId: string, roomId: string) => {
+      const current = planRef.current;
+      if (!current || busy) return;
+      const stayPart = current.parts.find((p) => p.key === "stay");
+      const option = stayPart?.options.find((o) => o.id === optionId);
+      if (!stayPart || !option) return;
+      const room = option.rooms?.find((r) => r.id === roomId);
+      if (!room) return;
+      if (current.selections.stay === optionId && roomOf(option)?.id === roomId) return;
+
+      const next = applyChanges(current, {
+        selections: { stay: optionId, stayRoom: roomId },
+      });
+      planRef.current = next;
+      pendingPlanRef.current = next;
+      setPlan(next);
+      setActivePart("stay");
+      // Ask the planner to confirm the room pick — it keeps the same stay, so
+      // airport transfers stay routed to this hotel and no new Hotelbeds calls
+      // are needed.
+      void sendText(
+        `Pick the room "${room.name} · ${room.board}" for ${option.name} (optionId ${optionId}) (roomId ${roomId})`,
+      );
+    },
+    [busy, sendText],
   );
 
   const renameJourney = useCallback(
@@ -552,7 +658,7 @@ export function ChatWorkspace({
       {/* Sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-[17rem] flex-col border-r border-ink/[0.07] bg-white transition-transform duration-200 md:static md:translate-x-0",
+          "fixed inset-y-0 left-0 z-40 flex w-[17rem] flex-col border-r border-line bg-white transition-transform duration-200 md:static md:translate-x-0",
           sidebarOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >
@@ -562,7 +668,7 @@ export function ChatWorkspace({
             type="button"
             onClick={() => setSidebarOpen(false)}
             aria-label="Close sidebar"
-            className="focus-ring grid size-8 place-items-center rounded-lg text-ink/50 hover:bg-cream md:hidden"
+            className="focus-ring grid size-8 place-items-center rounded-lg text-ink-3 hover:bg-cream md:hidden"
           >
             <X aria-hidden="true" className="size-4" />
           </button>
@@ -572,20 +678,23 @@ export function ChatWorkspace({
           <button
             type="button"
             onClick={startNewJourney}
-            className="focus-ring inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-ink/10 bg-white text-sm font-semibold text-ink transition-colors hover:border-terracotta/40 hover:bg-clay/50"
+            className="focus-ring inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-line bg-white text-sm font-semibold text-ink transition-colors hover:border-lagoon/40 hover:bg-clay/50"
           >
-            <Plus aria-hidden="true" className="size-4 text-terracotta" />
+            <Plus aria-hidden="true" className="size-4 text-lagoon" />
             New journey
           </button>
         </div>
 
-        <div className="mt-5 flex-1 overflow-y-auto px-3 pb-4">
-          <p className="px-2 text-[10px] font-semibold tracking-[0.16em] text-ink/40 uppercase">
+        <ScrollArea
+          className="mt-5 min-h-0 flex-1"
+          viewportClassName="px-3 pb-4"
+        >
+          <p className="px-2 text-[10px] font-semibold tracking-[0.16em] text-ink-3 uppercase">
             Your journeys
           </p>
           <div className="mt-2 space-y-1">
             {journeys.length === 0 && (
-              <p className="px-2 py-4 text-xs leading-relaxed text-ink/45">
+              <p className="px-2 py-4 text-xs leading-relaxed text-ink-3">
                 No journeys yet. Start one and your AI planner gets to work.
               </p>
             )}
@@ -608,19 +717,19 @@ export function ChatWorkspace({
                       aria-hidden="true"
                       className={cn(
                         "size-3.5 shrink-0",
-                        active ? "text-terracotta" : "text-ink/35",
+                        active ? "text-lagoon" : "text-ink-4",
                       )}
                     />
                     <span className="min-w-0">
                       <span
                         className={cn(
                           "block truncate text-sm font-medium",
-                          active ? "text-ink" : "text-ink/75",
+                          active ? "text-ink" : "text-ink-2",
                         )}
                       >
                         {journey.title}
                       </span>
-                      <span className="block truncate text-[11px] text-ink/45">
+                      <span className="block truncate text-[11px] text-ink-3">
                         {journey.city
                           ? `${journey.city} · $${journey.budget.toLocaleString("en-US")}`
                           : "Planning…"}
@@ -631,7 +740,7 @@ export function ChatWorkspace({
                     type="button"
                     onClick={() => removeJourney(journey.id)}
                     aria-label={`Delete ${journey.title}`}
-                    className="focus-ring grid size-7 shrink-0 place-items-center rounded-lg text-ink/30 opacity-0 transition-all hover:bg-white hover:text-terracotta group-hover:opacity-100"
+                    className="focus-ring grid size-7 shrink-0 place-items-center rounded-lg text-ink-4 opacity-0 transition-all hover:bg-white hover:text-lagoon group-hover:opacity-100"
                   >
                     <Trash2 aria-hidden="true" className="size-3.5" />
                   </button>
@@ -639,9 +748,9 @@ export function ChatWorkspace({
               );
             })}
           </div>
-        </div>
+        </ScrollArea>
 
-        <div className="border-t border-ink/[0.07] p-3">
+        <div className="border-t border-line p-3">
           <div className="flex items-center gap-2.5 rounded-xl px-2 py-2">
             {avatarSrc ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -660,12 +769,12 @@ export function ChatWorkspace({
               <p className="truncate text-sm font-semibold text-ink">
                 {user.name}
               </p>
-              <p className="truncate text-[11px] text-ink/45">{user.email}</p>
+              <p className="truncate text-[11px] text-ink-3">{user.email}</p>
             </div>
             <a
               href="/auth/logout"
               aria-label="Sign out"
-              className="focus-ring grid size-8 shrink-0 place-items-center rounded-lg text-ink/45 transition-colors hover:bg-cream hover:text-terracotta-deep"
+              className="focus-ring grid size-8 shrink-0 place-items-center rounded-lg text-ink-3 transition-colors hover:bg-cream hover:text-lagoon-deep"
             >
               <LogOut aria-hidden="true" className="size-4" />
             </a>
@@ -675,13 +784,13 @@ export function ChatWorkspace({
 
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-ink/[0.07] bg-cream/85 px-4 backdrop-blur-md sm:px-6">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line bg-cream/85 px-4 backdrop-blur-md sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open sidebar"
-              className="focus-ring grid size-8 place-items-center rounded-lg text-ink/60 hover:bg-white md:hidden"
+              className="focus-ring grid size-8 place-items-center rounded-lg text-ink-3 hover:bg-white md:hidden"
             >
               <Menu aria-hidden="true" className="size-4" />
             </button>
@@ -698,7 +807,7 @@ export function ChatWorkspace({
                   value={titleDraft}
                   onChange={(event) => setTitleDraft(event.target.value)}
                   onBlur={() => renameJourney(titleDraft)}
-                  className="h-8 w-52 rounded-lg border border-ink/15 bg-white px-2.5 text-sm font-medium outline-none focus:border-terracotta/50"
+                  className="h-8 w-52 rounded-lg border border-line-strong bg-white px-2.5 text-sm font-medium outline-none focus:border-lagoon/50"
                 />
               </form>
             ) : (
@@ -717,15 +826,21 @@ export function ChatWorkspace({
               </button>
             )}
           </div>
-          <span className="hidden items-center gap-1.5 rounded-full border border-ink/[0.08] bg-white px-2.5 py-1 text-[10px] font-semibold tracking-[0.1em] text-ink/50 uppercase sm:inline-flex">
-            <Sparkles aria-hidden="true" className="size-3 text-terracotta" />
+          <span className="hidden items-center gap-1.5 rounded-full border border-line bg-white px-2.5 py-1 text-[10px] font-semibold tracking-[0.1em] text-ink-3 uppercase sm:inline-flex">
+            <Sparkles aria-hidden="true" className="size-3 text-lagoon" />
             Fireworks AI
           </span>
         </header>
 
         <div className="flex min-h-0 flex-1">
           <section className="relative flex min-w-0 flex-1 flex-col">
-            <div className="flex-1 overflow-y-auto">
+            <ScrollArea
+              className="min-h-0 flex-1"
+              viewportRef={scrollRef}
+              viewportClassName="[overflow-anchor:none]"
+              contentClassName="flex min-h-full flex-col [&>*]:flex-1"
+              viewportProps={{ onScroll: updateStickToBottom }}
+            >
               {!hasConversation ? (
                 <EmptyState
                   name={user.name}
@@ -733,7 +848,7 @@ export function ChatWorkspace({
                   onSuggestion={(s) => onCreateSuggestion(s, createJourney)}
                 />
               ) : (
-                <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
+                <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
                   <div className="space-y-6">
                     {messages.map((message) => (
                       <MessageBubble key={message.id} message={message} />
@@ -765,6 +880,7 @@ export function ChatWorkspace({
                             activePart={activePart}
                             onActivePart={setActivePart}
                             onAmend={amend}
+                            onSelectRoom={selectRoom}
                             onBookNow={() => setBookingOpen(true)}
                             busy={busy}
                             pendingPick={pendingPick}
@@ -776,24 +892,25 @@ export function ChatWorkspace({
                   <div ref={bottomRef} className="h-4" />
                 </div>
               )}
-            </div>
+            </ScrollArea>
 
             {/* Composer */}
-            <div className="shrink-0 border-t border-ink/[0.06] bg-cream/80 px-4 pb-4 pt-3 backdrop-blur-md sm:px-6">
-                  <div className="mx-auto w-full max-w-3xl">
+            <div className="shrink-0 border-t border-line bg-cream/80 px-4 pb-4 pt-3 backdrop-blur-md sm:px-6">
+                  <div className="mx-auto w-full max-w-5xl">
                 {plan && !busy && (
                   <div className="mb-2.5 flex flex-wrap gap-1.5">
                     {[
                       "Change my budget to 600",
                       "Other stays with a swimming pool",
-                      "Taxi from Oxford Circus",
+                      "Airport transfer from Oxford Circus",
+                      "I want car hire",
                       "A more interesting experience",
                     ].map((hint) => (
                       <button
                         key={hint}
                         type="button"
                         onClick={() => send(hint)}
-                        className="focus-ring rounded-full border border-ink/10 bg-white px-2.5 py-1 text-[11px] font-medium text-ink/60 transition-colors hover:border-terracotta/40 hover:text-terracotta-deep"
+                        className="focus-ring rounded-full border border-line bg-white px-2.5 py-1 text-[11px] font-medium text-ink-3 transition-colors hover:border-lagoon/40 hover:text-lagoon-deep"
                       >
                         {hint}
                       </button>
@@ -803,15 +920,19 @@ export function ChatWorkspace({
                 {error && (
                   <p
                     role="alert"
-                    className="mb-2 rounded-lg border border-terracotta/25 bg-clay px-3 py-2 text-xs text-terracotta-deep"
+                    className="mb-2 rounded-lg border border-lagoon/25 bg-clay px-3 py-2 text-xs text-lagoon-deep"
                   >
                     Something went wrong while planning. Please try again.
                   </p>
                 )}
                 {!busy && lastStep && plan && (
-                  <p className="mb-2 inline-flex items-center gap-1.5 text-[11px] text-ink/45">
-                    <Check aria-hidden="true" className="size-3 text-sage" />
-                    {steps.length} steps completed · ${plan.total.toLocaleString("en-US")} total
+                  <p className="mb-2 inline-flex items-center gap-1.5 text-[11px] text-ink-3">
+                    <Check aria-hidden="true" className="size-3 text-ink-700" />
+                    {steps.length} steps completed ·{" "}
+                    <span className="font-price font-semibold text-ink-2 tabular-nums">
+                      ${plan.total.toLocaleString("en-US")}
+                    </span>{" "}
+                    total
                   </p>
                 )}
                 <form
@@ -819,7 +940,7 @@ export function ChatWorkspace({
                     event.preventDefault();
                     send();
                   }}
-                  className="card-shadow flex items-end gap-2 rounded-2xl border border-ink/10 bg-white p-2 focus-within:border-terracotta/40"
+                  className="card-shadow flex items-end gap-2 rounded-2xl border border-line bg-white p-2 focus-within:border-lagoon/40"
                 >
                   <label htmlFor="journey-input" className="sr-only">
                     Message your travel planner
@@ -846,14 +967,14 @@ export function ChatWorkspace({
                         ? "Try “change my budget to 600” or “find other stays with a swimming pool”…"
                         : "Where do you want to go, and what's your budget?"
                     }
-                    className="max-h-[140px] min-h-[40px] w-full resize-none bg-transparent px-2.5 py-2.5 text-sm leading-relaxed text-ink outline-none placeholder:text-ink/35"
+                    className="max-h-[140px] min-h-[40px] w-full resize-none bg-transparent px-2.5 py-2.5 text-sm leading-relaxed text-ink outline-none placeholder:text-ink-3"
                   />
                   {busy ? (
                     <button
                       type="button"
                       onClick={() => void stop()}
                       aria-label="Stop generating"
-                      className="focus-ring grid size-9 shrink-0 place-items-center rounded-xl bg-ink text-white transition-colors hover:bg-[#3a2c24]"
+                      className="focus-ring grid size-9 shrink-0 place-items-center rounded-xl bg-ink text-white transition-colors hover:bg-ink-800"
                     >
                       <Square aria-hidden="true" className="size-3.5 fill-current" />
                     </button>
@@ -862,15 +983,17 @@ export function ChatWorkspace({
                       type="submit"
                       disabled={!input.trim()}
                       aria-label="Send message"
-                      className="focus-ring grid size-9 shrink-0 place-items-center rounded-xl bg-terracotta text-white transition-colors hover:bg-terracotta-deep disabled:bg-ink/15"
+                      className="focus-ring grid size-9 shrink-0 place-items-center rounded-xl bg-lagoon text-white transition-colors hover:bg-lagoon-deep disabled:bg-line-strong"
                     >
                       <ArrowUp aria-hidden="true" className="size-4" />
                     </button>
                   )}
                 </form>
-                <p className="mt-2 text-center text-[10px] text-ink/40">
-                  Doable plans the whole trip within your budget. Prices are
-                  illustrative while live inventory is connected.
+                <p className="mt-2 text-center text-[10px] text-ink-3">
+                  Flights are live Duffel availability (test mode); stays,
+                  transportation and experiences are live Hotelbeds availability
+                  (test environment), converted to USD. Booking confirmation is
+                  not enabled yet.
                 </p>
               </div>
             </div>
@@ -881,6 +1004,14 @@ export function ChatWorkspace({
             onAmend={amend}
             onBookNow={() => setBookingOpen(true)}
             busy={busy}
+            updatingPart={busy ? (pendingPick?.part ?? null) : null}
+            statusText={
+              busy
+                ? (activeResearch[activeResearch.length - 1]?.label ??
+                  lastStep?.label ??
+                  "Checking live availability…")
+                : null
+            }
           />
         </div>
       </div>
@@ -904,13 +1035,15 @@ function onCreateSuggestion(
   suggestion: { country: string; city: string; budget: number; nights: number },
   createJourney: (draft: NewJourneyDraft) => Promise<void>,
 ) {
+  const checkIn = defaultCheckIn();
   void createJourney({
     origin: "London",
     country: suggestion.country,
     city: suggestion.city,
     nights: suggestion.nights,
     budget: suggestion.budget,
-    firstMessage: `Plan a ${suggestion.nights}-night trip from London to ${suggestion.city}, ${suggestion.country} for $${suggestion.budget.toLocaleString("en-US")}`,
+    checkIn,
+    firstMessage: `Plan a ${suggestion.nights}-night trip from London to ${suggestion.city}, ${suggestion.country} for $${suggestion.budget.toLocaleString("en-US")}, check-in ${checkIn}`,
   });
 }
 
@@ -926,28 +1059,29 @@ function EmptyState({
   const greeting = useGreeting();
   return (
     <div className="mx-auto flex h-full w-full max-w-2xl flex-col items-center justify-center px-5 py-12 text-center">
-      <span className="grid size-12 place-items-center rounded-2xl bg-clay text-terracotta-deep">
+      <span className="grid size-12 place-items-center rounded-2xl bg-clay text-lagoon-deep">
         <Compass aria-hidden="true" className="size-6" />
       </span>
       <h1 className="display-tight mt-5 font-display text-[clamp(1.9rem,4vw,2.75rem)] font-semibold text-ink">
         {greeting}, {firstName(name)}.
       </h1>
-      <p className="mt-3 max-w-md text-sm leading-relaxed text-ink/60 sm:text-base">
-        Tell me where you want to go and your whole-trip budget. I&apos;ll scan
-        flights, stays, taxis and experiences and build a plan that fits.
+      <p className="mt-3 max-w-md text-sm leading-relaxed text-ink-3 sm:text-base">
+        Tell me where you want to go and your whole-trip budget. I&apos;ll check
+        live Duffel flights plus Hotelbeds stays, transportation and
+        experiences, and build a plan that fits.
       </p>
 
       <button
         type="button"
         onClick={onStart}
-        className="focus-ring mt-7 inline-flex h-11 items-center gap-2 rounded-xl bg-terracotta px-5 text-sm font-semibold text-white transition-colors hover:bg-terracotta-deep"
+        className="focus-ring mt-7 inline-flex h-11 items-center gap-2 rounded-xl bg-lagoon px-5 text-sm font-semibold text-white transition-colors hover:bg-lagoon-deep"
       >
         <Plus aria-hidden="true" className="size-4" />
         New journey
       </button>
 
       <div className="mt-8 w-full">
-        <p className="text-[10px] font-semibold tracking-[0.16em] text-ink/40 uppercase">
+        <p className="text-[10px] font-semibold tracking-[0.16em] text-ink-3 uppercase">
           Try a sample
         </p>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
@@ -956,12 +1090,12 @@ function EmptyState({
               key={suggestion.city}
               type="button"
               onClick={() => onSuggestion(suggestion)}
-              className="card-shadow focus-ring rounded-xl border border-ink/[0.08] bg-white px-4 py-3 text-left transition-all hover:-translate-y-0.5 hover:border-terracotta/40"
+              className="card-shadow focus-ring rounded-xl border border-line bg-white px-4 py-3 text-left transition-all hover:-translate-y-0.5 hover:border-lagoon/40"
             >
               <span className="block font-display text-base font-semibold text-ink">
                 {suggestion.city}
               </span>
-              <span className="mt-0.5 block text-[11px] text-ink/50">
+              <span className="mt-0.5 block text-[11px] text-ink-3">
                 {suggestion.nights} nights · ${suggestion.budget.toLocaleString("en-US")}
               </span>
             </button>
@@ -990,7 +1124,7 @@ function ThinkingLine() {
     return () => clearInterval(timer);
   }, []);
   return (
-    <div className="flex items-center gap-2 py-1 text-sm text-ink/55">
+    <div className="flex items-center gap-2 py-1 text-sm text-ink-3">
       <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
       <span className="thinking-dots">{THINKING_PHRASES[phrase]}</span>
     </div>
@@ -1000,12 +1134,12 @@ function ThinkingLine() {
 function StepRow({ step }: { step: JourneyStep }) {
   const providers = step.part ? providersForPart(step.part) : [];
   return (
-    <div className="step-in flex items-start gap-2.5 rounded-xl border border-ink/[0.06] bg-white/70 px-3 py-2.5">
+    <div className="step-in flex items-start gap-2.5 rounded-xl border border-line bg-white/70 px-3 py-2.5">
       <span className="mt-0.5 grid size-4 shrink-0 place-items-center">
         {step.status === "active" ? (
-          <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin text-terracotta" />
+          <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin text-lagoon" />
         ) : (
-          <Check aria-hidden="true" className="size-3.5 text-sage" />
+          <Check aria-hidden="true" className="size-3.5 text-ink-700" />
         )}
       </span>
       <span className="min-w-0 flex-1">
@@ -1013,7 +1147,7 @@ function StepRow({ step }: { step: JourneyStep }) {
           <span
             className={cn(
               "text-xs font-semibold",
-              step.status === "active" ? "text-ink" : "text-ink/70",
+              step.status === "active" ? "text-ink" : "text-ink-2",
             )}
           >
             {step.label}
@@ -1033,20 +1167,20 @@ function StepRow({ step }: { step: JourneyStep }) {
                   />
                 ))}
               </span>
-              <span className="font-mono text-[10px] text-ink/40">
+              <span className="font-mono text-[10px] text-ink-3">
                 {step.sites ?? providers.length} sites
               </span>
             </span>
           )}
         </span>
         {step.detail && (
-          <span className="mt-0.5 block text-[11px] leading-snug text-ink/50">
+          <span className="mt-0.5 block text-[11px] leading-snug text-ink-3">
             {step.detail}
           </span>
         )}
       </span>
       {step.meta && (
-        <span className="shrink-0 font-mono text-[10px] text-ink/35 tabular-nums">
+        <span className="shrink-0 font-mono text-[10px] text-ink-4 tabular-nums">
           {step.meta}
         </span>
       )}
@@ -1077,7 +1211,7 @@ function MessageBubble({ message }: { message: JourneyUIMessage }) {
       <AssistantMark />
       <div className="min-w-0 flex-1 space-y-2">
         {hasSteps && toolParts.length === 0 && !text && (
-          <p className="text-xs text-sm text-ink/50">Working on your journey…</p>
+          <p className="text-xs text-sm text-ink-3">Working on your journey…</p>
         )}
         {toolParts.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
@@ -1105,8 +1239,8 @@ function MessageBubble({ message }: { message: JourneyUIMessage }) {
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium",
                     done
-                      ? "border-sage/25 bg-sage-mist text-sage-deep"
-                      : "border-ink/10 bg-white text-ink/55",
+                      ? "border-ink-300 bg-ink-100 text-ink-800"
+                      : "border-line bg-white text-ink-3",
                   )}
                 >
                   {done ? (
@@ -1121,7 +1255,7 @@ function MessageBubble({ message }: { message: JourneyUIMessage }) {
           </div>
         )}
         {text && (
-          <div className="text-sm leading-relaxed text-ink/85 whitespace-pre-wrap">
+          <div className="text-sm leading-relaxed text-ink-2 whitespace-pre-wrap">
             {text}
           </div>
         )}

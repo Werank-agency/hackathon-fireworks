@@ -48,27 +48,27 @@ export function PlanningLog({
             "font-mono text-[11px] tracking-[0.14em] uppercase transition-colors",
             phase === "searching" || phase === "choosing"
               ? "text-white"
-              : "text-white/45",
+              : "text-on-dark-subtle",
           )}
         >
           02 — AI planning
         </p>
         {statusMeta && (
-          <span className="font-mono text-[10px] text-white/40 tabular-nums">
+          <span className="font-mono text-[10px] text-on-dark-subtle tabular-nums">
             {statusMeta}
           </span>
         )}
       </div>
 
       <p
-        className="mt-4 flex items-center gap-2 text-sm font-medium text-white/85"
+        className="mt-4 flex items-center gap-2 text-sm font-medium text-on-dark-muted"
         role="status"
         aria-live="polite"
       >
         {phase === "searching" || phase === "budget" ? (
           <LoaderCircle
             aria-hidden="true"
-            className={cn("size-3.5 text-white/70", !reduce && "animate-spin")}
+            className={cn("size-3.5 text-on-dark-muted", !reduce && "animate-spin")}
           />
         ) : phase === "done" || phase === "choosing" ? (
           <Check aria-hidden="true" className="size-3.5 text-white" />
@@ -94,14 +94,14 @@ export function PlanningLog({
               initial={reduce ? false : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, ease: "easeOut" }}
-              className="flex items-start gap-2.5 border-b border-white/[0.06] py-[7px] last:border-0"
+              className="flex items-start gap-2.5 border-b border-line-dark py-[7px] last:border-0"
             >
               <span className="mt-0.5 flex size-3.5 shrink-0 items-center justify-center">
                 {entry.status === "active" ? (
                   <LoaderCircle
                     aria-hidden="true"
                     className={cn(
-                      "size-3 text-white/70",
+                      "size-3 text-on-dark-muted",
                       !reduce && "animate-spin",
                     )}
                   />
@@ -111,7 +111,7 @@ export function PlanningLog({
                     className="size-1.5 rounded-full bg-white"
                   />
                 ) : (
-                  <Check aria-hidden="true" className="size-3 text-white/55" />
+                  <Check aria-hidden="true" className="size-3 text-on-dark-subtle" />
                 )}
               </span>
 
@@ -119,7 +119,7 @@ export function PlanningLog({
                 <span
                   className={cn(
                     "block text-xs font-medium",
-                    entry.status === "active" ? "text-white" : "text-white/75",
+                    entry.status === "active" ? "text-white" : "text-on-dark-muted",
                   )}
                 >
                   {entry.label}
@@ -131,7 +131,7 @@ export function PlanningLog({
                       animate={{ opacity: 1 }}
                       exit={{ opacity: 0 }}
                       transition={{ duration: 0.16 }}
-                      className="block text-[11px] leading-snug text-white/45"
+                      className="block text-[11px] leading-snug text-on-dark-subtle"
                     >
                       {entry.detail}
                     </motion.span>
@@ -140,7 +140,7 @@ export function PlanningLog({
               </span>
 
               {entry.meta && (
-                <span className="mt-0.5 shrink-0 font-mono text-[10px] text-white/35 tabular-nums">
+                <span className="mt-0.5 shrink-0 font-mono text-[10px] text-on-dark-faint tabular-nums">
                   {entry.meta}
                 </span>
               )}
@@ -149,23 +149,23 @@ export function PlanningLog({
         </AnimatePresence>
 
         {entries.length === 0 && (
-          <p className="py-2 text-xs text-white/35">
+          <p className="py-2 text-xs text-on-dark-faint">
             The plan and its thinking will appear here.
           </p>
         )}
       </div>
 
-      <div className="mt-3 border-t border-dashed border-white/15 pt-3">
+      <div className="mt-3 border-t border-dashed border-line-dark pt-3">
         <div className="flex items-baseline justify-between gap-3">
-          <span className="font-mono text-[10px] tracking-[0.12em] text-white/40 uppercase">
+          <span className="font-mono text-[10px] tracking-[0.12em] text-on-dark-subtle uppercase">
             Working total
           </span>
-          <span className="font-display text-xl font-semibold text-white tabular-nums">
-            <span className="text-white/40">$</span>
+          <span className="font-price text-xl font-semibold text-white tabular-nums">
+            <span className="text-on-dark-subtle">$</span>
             {total.toLocaleString("en-US")}
           </span>
         </div>
-        <p className="mt-1 text-[11px] text-white/40 tabular-nums">
+        <p className="mt-1 text-[11px] text-on-dark-subtle tabular-nums">
           {total === 0
             ? `Budget $${budget.toLocaleString("en-US")} · 5 nights in Lisbon`
             : `Budget $${budget.toLocaleString("en-US")} · $${Math.abs(remaining).toLocaleString("en-US")} ${remaining >= 0 ? "left" : "over"}`}

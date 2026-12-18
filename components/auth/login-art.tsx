@@ -1,7 +1,7 @@
-const INK = "#2b211b";
-const CREAM = "#fff1db";
-const LIGHT = "#ffd9a8";
-const GOLD = "#f6b357";
+const INK = "#0b161c";
+const CREAM = "#ecfbf7";
+const LIGHT = "#d2f5ec";
+const GOLD = "#6fddc4";
 
 const STROKE = {
   stroke: INK,
@@ -47,13 +47,13 @@ function Windows({
 /** Line-art Lisbon hillside: budget tag, flight path, tram and stacked houses. */
 export function LoginArt() {
   return (
-    <div className="relative flex h-full w-full flex-col justify-between overflow-hidden bg-[linear-gradient(155deg,#f7ad4e_0%,#f0993c_52%,#e58531_100%)] p-8 text-ink lg:p-10">
+    <div className="relative flex h-full w-full flex-col justify-between overflow-hidden bg-[linear-gradient(155deg,#d2f5ec_0%,#a8eada_52%,#7fdcc6_100%)] p-8 text-ink-950 lg:p-10">
       <div
         aria-hidden="true"
         className="absolute inset-0 opacity-[0.16]"
         style={{
           backgroundImage:
-            "radial-gradient(rgb(43 33 27 / 0.55) 1px, transparent 1.4px)",
+            "radial-gradient(rgb(11 22 28 / 0.55) 1px, transparent 1.4px)",
           backgroundSize: "18px 18px",
           maskImage:
             "radial-gradient(85% 80% at 50% 45%, black 35%, transparent)",
@@ -69,7 +69,7 @@ export function LoginArt() {
           <br />
           The whole trip.
         </h2>
-        <p className="mt-4 max-w-sm text-sm leading-relaxed text-ink/80">
+        <p className="mt-4 max-w-sm text-sm leading-relaxed text-ink-800">
           Flights, stays, local transport and experiences — all added up before
           you book.
         </p>
@@ -185,7 +185,7 @@ export function LoginArt() {
             y={230}
             textAnchor="middle"
             fill={CREAM}
-            fontFamily="var(--font-bricolage)"
+            fontFamily="var(--font-sora)"
             fontWeight={800}
             fontSize={23}
           >
@@ -394,17 +394,17 @@ export function LoginArt() {
       </svg>
 
       <div className="relative z-10 flex flex-wrap items-center gap-2 text-[10px] font-semibold tracking-[0.16em] uppercase">
-        {["Flights", "Stay", "Taxi", "Experiences"].map((label, i) => (
+        {["Flights", "Stay", "Transport", "Experiences"].map((label, i) => (
           <span key={label} className="inline-flex items-center gap-2">
             {i > 0 && (
-              <span aria-hidden="true" className="text-ink/45">
+              <span aria-hidden="true" className="text-ink-700">
                 +
               </span>
             )}
             {label}
           </span>
         ))}
-        <span aria-hidden="true" className="text-ink/45">
+        <span aria-hidden="true" className="text-ink-700">
           =
         </span>
         <span className="rounded-md bg-ink px-2.5 py-1 text-white">

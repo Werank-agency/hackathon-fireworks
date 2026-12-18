@@ -76,7 +76,7 @@ export function BreakToken() {
     >
       <span
         aria-hidden="true"
-        className={`${PILL_SLAB} bg-ink shadow-[0_0.07em_0_rgb(43_33_27/0.24),0_0.32em_0.65em_-0.2em_rgb(43_33_27/0.5)] transition-colors group-hover:bg-[#3b2c24]`}
+        className={`${PILL_SLAB} bg-ink shadow-[0_0.07em_0_rgb(11_22_28/0.24),0_0.32em_0.65em_-0.2em_rgb(11_22_28/0.5)] transition-colors group-hover:bg-ink-800`}
       />
 
       <span aria-hidden="true" className={STICKER_WRAP}>
@@ -135,7 +135,7 @@ export function DoableToken() {
     >
       <span
         aria-hidden="true"
-        className={`${PILL_SLAB} bg-terracotta shadow-[0_0.07em_0_rgb(143_55_23/0.45),0_0.32em_0.65em_-0.2em_rgb(143_55_23/0.55)]`}
+        className={`${PILL_SLAB} bg-lagoon shadow-[0_0.07em_0_rgb(10_102_87/0.45),0_0.32em_0.65em_-0.2em_rgb(10_102_87/0.55)]`}
       />
       <span aria-hidden="true" className={STICKER_WRAP}>
         <motion.span

@@ -7,21 +7,63 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-bricolage), var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sora), var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-price: var(--font-space-grotesk), var(--font-sora), var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-heading: var(--font-display);
+
+  /*
+   * Two-hue system: INK (warm neutral, 50→950) + TERRACOTTA (single accent,
+   * 50→900). Every surface, line, text tone and highlight is a shade of one of
+   * these two ramps — no third hue anywhere.
+   */
+
+  /* Ink ramp */
+  --color-ink-50: var(--ink-50);
+  --color-ink-100: var(--ink-100);
+  --color-ink-200: var(--ink-200);
+  --color-ink-300: var(--ink-300);
+  --color-ink-400: var(--ink-400);
+  --color-ink-500: var(--ink-500);
+  --color-ink-600: var(--ink-600);
+  --color-ink-700: var(--ink-700);
+  --color-ink-800: var(--ink-800);
+  --color-ink-900: var(--ink-900);
+  --color-ink-950: var(--ink-950);
+
+  /* Lagoon accent ramp */
+  --color-lagoon-50: var(--lagoon-50);
+  --color-lagoon-100: var(--lagoon-100);
+  --color-lagoon-200: var(--lagoon-200);
+  --color-lagoon-300: var(--lagoon-300);
+  --color-lagoon-400: var(--lagoon-400);
+  --color-lagoon-500: var(--lagoon-500);
+  --color-lagoon-600: var(--lagoon-600);
+  --color-lagoon-700: var(--lagoon-700);
+  --color-lagoon-800: var(--lagoon-800);
+  --color-lagoon-900: var(--lagoon-900);
+
+  /* Semantic aliases (all resolve to the two ramps) */
   --color-paper: var(--paper);
   --color-cream: var(--cream);
-  --color-ink: var(--ink);
-  --color-terracotta: var(--terracotta);
-  --color-terracotta-deep: var(--terracotta-deep);
-  --color-sage: var(--sage);
-  --color-sage-deep: var(--sage-deep);
-  --color-honey: var(--honey);
+  --color-surface-muted: var(--surface-muted);
   --color-clay: var(--clay);
-  --color-sage-mist: var(--sage-mist);
-  --color-sand: var(--sand);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-4: var(--ink-4);
+  --color-on-dark: var(--on-dark);
+  --color-on-dark-muted: var(--on-dark-muted);
+  --color-on-dark-subtle: var(--on-dark-subtle);
+  --color-on-dark-faint: var(--on-dark-faint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-line-dark: var(--line-dark);
+  --color-lagoon: var(--lagoon);
+  --color-lagoon-deep: var(--lagoon-deep);
+  --color-lagoon-bright: var(--lagoon-bright);
+
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -60,22 +102,59 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/*
+ * Doable — "Deep Lagoon" brand system.
+ * Strictly two hues, shades only:
+ *   INK      cool slate-petrol neutral (text, surfaces, lines, dark panels)
+ *   LAGOON   fresh teal accent (action, selection, emphasis, over-budget)
+ * Text colors are SOLID tokens (never opacity blends) so every label clears
+ * WCAG AA (4.5:1) on paper, mist and muted surfaces.
+ */
 :root {
-  /* Warm, grounded palette: terracotta + sage + honey on white and cream */
+  /* ── Ink ramp (cool slate-petrol) ────────────────────────────────────── */
+  --ink-50: #f4f7f8; /* app background / mist */
+  --ink-100: #e8eef0; /* muted surface, soft pills, tracks */
+  --ink-200: #d3dde1; /* hairline borders, dividers */
+  --ink-300: #b4c4ca; /* strong borders, inputs, disabled fills */
+  --ink-400: #7f959e; /* icons, disabled text, decorative */
+  --ink-500: #5e747d; /* decorative on dark */
+  --ink-600: #465a63; /* captions/meta — 7.2:1 on white */
+  --ink-700: #33454d; /* body/secondary — 10.0:1 on white */
+  --ink-800: #22323a; /* strong text, hover on ink buttons */
+  --ink-900: #14222a; /* elevated dark surface */
+  --ink-950: #0b161c; /* headings, primary text, dark demo panel */
+
+  /* ── Lagoon ramp (single accent: teal/mint) ──────────────────────────── */
+  --lagoon-50: #ecfbf7; /* whisper tint */
+  --lagoon-100: #d2f5ec; /* soft fill: selected rows, badges, chips */
+  --lagoon-200: #a8eada; /* hover/active tint, decorative shapes */
+  --lagoon-300: #6fddc4; /* accent on dark panels — 11.2:1 on ink-950 */
+  --lagoon-400: #2fc7a8; /* decorative: illustrations, stickers */
+  --lagoon-500: #0e9c84; /* primary action, active state */
+  --lagoon-600: #0b7e6c; /* primary action on light — 5.0:1 on white */
+  --lagoon-700: #0a6657; /* hover, text on lagoon-100 — 5.9:1 */
+  --lagoon-800: #0a5247; /* deep emphasis on tints */
+  --lagoon-900: #083f38; /* deepest accent */
+
+  /* Semantic aliases — all resolve to the two ramps above */
   --paper: #ffffff;
-  --cream: #faf6f0;
-  --ink: #2b211b;
-
-  --terracotta: #b4471f;
-  --terracotta-deep: #8f3717;
-  --sage: #3d6b5a;
-  --sage-deep: #2f5547;
-  --honey: #d99a2b;
-
-  /* Soft supporting tints */
-  --clay: #f6e4d8;
-  --sage-mist: #e6f0ea;
-  --sand: #f7ecd9;
+  --cream: var(--ink-50);
+  --surface-muted: var(--ink-100);
+  --clay: var(--lagoon-100);
+  --ink: var(--ink-950);
+  --ink-2: var(--ink-700);
+  --ink-3: var(--ink-600);
+  --ink-4: var(--ink-400);
+  --on-dark: var(--ink-50);
+  --on-dark-muted: #c6d4d9;
+  --on-dark-subtle: #9fb2b9;
+  --on-dark-faint: #8ba0a8;
+  --line: var(--ink-200);
+  --line-strong: var(--ink-300);
+  --line-dark: rgb(244 247 248 / 0.14);
+  --lagoon: var(--lagoon-600);
+  --lagoon-deep: var(--lagoon-700);
+  --lagoon-bright: var(--lagoon-300);
 
   --background: var(--paper);
   --foreground: var(--ink);
@@ -83,31 +162,31 @@
   --card-foreground: var(--ink);
   --popover: #ffffff;
   --popover-foreground: var(--ink);
-  --primary: var(--terracotta);
+  --primary: var(--lagoon-600);
   --primary-foreground: #ffffff;
-  --secondary: var(--cream);
+  --secondary: var(--ink-50);
   --secondary-foreground: var(--ink);
-  --muted: var(--cream);
-  --muted-foreground: #6e5f53;
-  --accent: var(--clay);
+  --muted: var(--ink-100);
+  --muted-foreground: var(--ink-600);
+  --accent: var(--lagoon-100);
   --accent-foreground: var(--ink);
-  --destructive: #b42318;
-  --border: #efe6db;
-  --input: #e2d6c8;
-  --ring: var(--terracotta);
-  --chart-1: var(--terracotta);
-  --chart-2: var(--sage);
-  --chart-3: var(--honey);
-  --chart-4: var(--terracotta-deep);
-  --chart-5: var(--sage-deep);
+  --destructive: var(--lagoon-700);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--lagoon-600);
+  --chart-1: var(--lagoon-600);
+  --chart-2: var(--ink-700);
+  --chart-3: var(--lagoon-300);
+  --chart-4: var(--lagoon-700);
+  --chart-5: var(--ink-500);
   --radius: 0.75rem;
-  --sidebar: var(--cream);
+  --sidebar: var(--ink-50);
   --sidebar-foreground: var(--ink);
-  --sidebar-primary: var(--terracotta);
+  --sidebar-primary: var(--lagoon-600);
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: var(--clay);
+  --sidebar-accent: var(--lagoon-100);
   --sidebar-accent-foreground: var(--ink);
-  --sidebar-border: var(--border);
+  --sidebar-border: var(--line);
   --sidebar-ring: var(--ring);
 }
 
@@ -125,11 +204,48 @@
     background: var(--clay);
     color: var(--ink);
   }
+
+  /*
+   * Branded native scrollbars for any overflow container outside the
+   * Base UI ScrollArea (textarea, map panes, page fallback). Chromium and
+   * WebKit get the padded pill thumb; Firefox gets the thin token colour.
+   */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--ink-300) transparent;
+    }
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    border: 3px solid transparent;
+    background-color: var(--ink-300);
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--ink-400);
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 }
 
 @layer utilities {
   .font-display {
     font-family: var(--font-display);
+  }
+
+  .font-price {
+    font-family: var(--font-price);
+    font-variant-numeric: tabular-nums lining-nums;
+    letter-spacing: -0.02em;
   }
 
   .display-tight {
@@ -140,30 +256,30 @@
   .hero-glow {
     background-color: var(--paper);
     background-image:
-      radial-gradient(52rem 28rem at 50% -12%, rgb(180 71 31 / 0.1), transparent 62%),
-      radial-gradient(36rem 22rem at 92% 14%, rgb(61 107 90 / 0.08), transparent 65%),
-      radial-gradient(34rem 22rem at 4% 26%, rgb(217 154 43 / 0.1), transparent 65%);
+      radial-gradient(52rem 28rem at 50% -12%, rgb(14 156 132 / 0.12), transparent 62%),
+      radial-gradient(34rem 22rem at 4% 26%, rgb(14 156 132 / 0.06), transparent 65%),
+      radial-gradient(36rem 22rem at 92% 14%, rgb(11 22 28 / 0.05), transparent 65%);
   }
 
   .cta-glow {
     background-color: var(--cream);
     background-image:
-      radial-gradient(40rem 20rem at 12% 10%, rgb(180 71 31 / 0.09), transparent 65%),
-      radial-gradient(36rem 20rem at 88% 30%, rgb(61 107 90 / 0.09), transparent 65%),
-      radial-gradient(30rem 18rem at 50% 100%, rgb(217 154 43 / 0.1), transparent 65%);
+      radial-gradient(40rem 20rem at 12% 10%, rgb(14 156 132 / 0.1), transparent 65%),
+      radial-gradient(30rem 18rem at 50% 100%, rgb(14 156 132 / 0.06), transparent 65%),
+      radial-gradient(36rem 20rem at 88% 30%, rgb(11 22 28 / 0.05), transparent 65%);
   }
 
   .panel-shadow {
     box-shadow:
-      0 1px 2px rgb(43 33 27 / 0.04),
-      0 28px 70px -34px rgb(180 71 31 / 0.22),
-      0 12px 30px -18px rgb(43 33 27 / 0.14);
+      0 1px 2px rgb(11 22 28 / 0.04),
+      0 28px 70px -34px rgb(14 156 132 / 0.22),
+      0 12px 30px -18px rgb(11 22 28 / 0.14);
   }
 
   .card-shadow {
     box-shadow:
-      0 1px 2px rgb(43 33 27 / 0.03),
-      0 14px 34px -24px rgb(43 33 27 / 0.2);
+      0 1px 2px rgb(11 22 28 / 0.03),
+      0 14px 34px -24px rgb(11 22 28 / 0.18);
   }
 
   .focus-ring {
@@ -251,6 +367,101 @@
   animation: thinking-dots 1.6s ease-in-out infinite;
 }
 
+/* Journey panel: shimmering numbers + indeterminate progress while the agent updates the plan */
+@keyframes plan-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.plan-shimmer {
+  background-image: linear-gradient(
+    100deg,
+    transparent 20%,
+    rgb(255 255 255 / 0.75) 50%,
+    transparent 80%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: plan-shimmer 1.5s linear infinite;
+}
+
+@keyframes plan-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.plan-pulse {
+  animation: plan-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes plan-progress-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+.plan-progress-sweep {
+  animation: plan-progress-sweep 1.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+@keyframes plan-bump {
+  0% {
+    transform: translateY(0);
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateY(-2px);
+    opacity: 1;
+  }
+}
+
+.plan-bump {
+  animation: plan-bump 0.5s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-shimmer,
+  .plan-pulse,
+  .plan-progress-sweep,
+  .plan-bump {
+    animation: none;
+  }
+}
+
+/* Odometer counter: newly mounted digits (e.g. a new leading digit) slide in */
+@keyframes digit-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.digit-enter {
+  animation: digit-enter 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .digit-enter {
+    animation: none;
+  }
+}
+
 @keyframes sticker-float {
   0%,
   100% {
@@ -278,21 +489,21 @@
   transition: filter 0.15s ease;
 }
 .leaflet-marker-icon.doable-map-pin:hover {
-  filter: drop-shadow(0 2px 4px rgb(43 33 27 / 0.35));
+  filter: drop-shadow(0 2px 4px rgb(11 22 28 / 0.35));
 }
 .leaflet-dragging .leaflet-marker-icon.doable-map-pin {
   cursor: grabbing;
 }
 .leaflet-container {
   font-family: inherit;
-  background: #f6e4d8;
+  background: #e8eef0;
 }
 /* Subtle warm tint so the free OSM tiles sit nicely in the cream/clay palette */
 .doable-map .leaflet-tile-pane {
   filter: sepia(0.1) saturate(0.94) brightness(1.02) contrast(0.97);
 }
 .leaflet-container:focus-visible {
-  outline: 2px solid var(--terracotta);
+  outline: 2px solid var(--lagoon-600);
   outline-offset: -2px;
 }
 

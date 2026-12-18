@@ -15,22 +15,22 @@ const FEATURES = [
     number: "01",
     title: "Set your budget",
     copy: "Type the total you can spend on the whole trip. No spreadsheets, no guessing.",
-    accent: "text-terracotta",
-    blocks: ["bg-terracotta", "bg-terracotta/35", "bg-terracotta/35", "bg-terracotta/35"],
+    accent: "text-lagoon",
+    blocks: ["bg-lagoon", "bg-lagoon/35", "bg-lagoon/35", "bg-lagoon/35"],
   },
   {
     number: "02",
     title: "We scan the market",
-    copy: "Flights, stays, taxis and experiences that fit your number get pulled into one place.",
-    accent: "text-sage",
-    blocks: ["bg-sage", "bg-sage/35", "bg-sage/35", "bg-sage/35"],
+    copy: "Flights, stays, transportation and experiences that fit your number get pulled into one place.",
+    accent: "text-ink-700",
+    blocks: ["bg-ink-800", "bg-ink-700/35", "bg-ink-700/35", "bg-ink-700/35"],
   },
   {
     number: "03",
     title: "One clear total",
     copy: "Compare every option with the full cost in plain sight, then book what works for you.",
-    accent: "text-terracotta-deep",
-    blocks: ["bg-terracotta", "bg-terracotta/35", "bg-terracotta/35", "bg-terracotta/35"],
+    accent: "text-lagoon-deep",
+    blocks: ["bg-lagoon", "bg-lagoon/35", "bg-lagoon/35", "bg-lagoon/35"],
   },
 ];
 
@@ -104,7 +104,7 @@ export function StorySection() {
       ref={sectionRef}
       id="how-it-works"
       aria-labelledby="story-title"
-      className="relative h-[300svh] scroll-mt-16 border-t border-ink/[0.07] bg-white lg:h-[310svh]"
+      className="relative h-[300svh] scroll-mt-16 border-t border-line bg-white lg:h-[310svh]"
     >
       <div className="sticky top-16 flex h-[calc(100svh-4rem)] items-center overflow-hidden lg:top-0 lg:h-svh">
         <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-y-5 px-5 py-5 sm:gap-y-6 sm:px-8 sm:py-8 lg:grid-cols-[1fr_1.04fr] lg:gap-x-12 lg:py-16">
@@ -115,7 +115,7 @@ export function StorySection() {
 
           {/* Copy column */}
           <div className="order-2 lg:order-1">
-            <p className="text-[11px] font-semibold tracking-[0.16em] text-terracotta-deep uppercase">
+            <p className="text-[11px] font-semibold tracking-[0.16em] text-lagoon-deep uppercase">
               How it works
             </p>
 
@@ -136,7 +136,7 @@ export function StorySection() {
                       key={`${word.text}-${index}`}
                       className={
                         word.italic
-                          ? "inline font-sans font-medium tracking-[-0.02em] text-terracotta italic"
+                          ? "inline font-sans font-medium tracking-[-0.02em] text-lagoon italic"
                           : "inline"
                       }
                       style={{
@@ -192,7 +192,7 @@ export function StorySection() {
                             {feature.title}
                           </span>
                         </span>
-                        <span className="mt-0.5 block max-w-sm text-[13px] leading-snug text-ink/60 sm:mt-1 sm:text-sm sm:leading-relaxed">
+                        <span className="mt-0.5 block max-w-sm text-[13px] leading-snug text-ink-3 sm:mt-1 sm:text-sm sm:leading-relaxed">
                           {feature.copy}
                         </span>
                       </span>

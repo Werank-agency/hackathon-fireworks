@@ -42,14 +42,20 @@ export function Planner() {
   };
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#0a0a0b] text-left text-white">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-3 sm:px-6">
+    <section className="overflow-hidden rounded-2xl border border-line-dark bg-ink-950 text-left text-white">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-dark px-5 py-3 sm:px-6">
         <div className="flex items-center gap-2.5">
-          <span className="text-sm font-semibold tracking-tight">
-            doable<span className="text-white/40">.</span>
+          <span className="inline-flex items-center gap-1.5 font-display text-sm font-semibold tracking-[-0.02em]">
+            <svg viewBox="0 0 32 32" aria-hidden="true" className="size-5 shrink-0 text-on-dark">
+              <rect x="1" y="1" width="30" height="30" rx="9" fill="currentColor" />
+              <path d="M8.5 21.5c2.4 0 3.4-2.6 4.2-5 1-3 2.3-5.5 5.3-5.5 1.6 0 2.6.8 3.4 1.9" fill="none" stroke="var(--lagoon-300)" strokeWidth="2.2" strokeLinecap="round" />
+              <circle cx="9" cy="21.5" r="2" fill="var(--lagoon-300)" />
+              <path d="M18.4 20.8l2.3 2.3 4.4-4.9" fill="none" stroke="#0b161c" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            doable<span className="text-lagoon-300">.</span>
           </span>
           <span className="h-3 w-px bg-white/15" aria-hidden="true" />
-          <span className="font-mono text-[10px] tracking-[0.12em] text-white/45 uppercase">
+          <span className="font-mono text-[10px] tracking-[0.12em] text-on-dark-subtle uppercase">
             London → Lisbon · 5 nights
           </span>
         </div>
@@ -60,21 +66,21 @@ export function Planner() {
             setSelections(DEFAULT_SELECTIONS);
             setOpenPart(null);
           }}
-          className="focus-ring inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 font-mono text-[10px] tracking-[0.1em] text-white/50 uppercase transition-colors hover:text-white"
+          className="focus-ring inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 font-mono text-[10px] tracking-[0.1em] text-on-dark-subtle uppercase transition-colors hover:text-white"
         >
           <RotateCcw aria-hidden="true" className="size-3" />
           Reset
         </button>
       </div>
 
-      <div className="grid divide-y divide-white/10 lg:grid-cols-[0.85fr_1.15fr] lg:divide-x lg:divide-y-0">
+      <div className="grid divide-y divide-line-dark lg:grid-cols-[0.85fr_1.15fr] lg:divide-x lg:divide-y-0">
         <div className="flex flex-col p-5 sm:p-6">
-          <p className="font-mono text-[11px] tracking-[0.14em] text-white/45 uppercase">
+          <p className="font-mono text-[11px] tracking-[0.14em] text-on-dark-subtle uppercase">
             01 — Budget
           </p>
-          <p className="mt-4 text-xs text-white/45">Whole trip</p>
-          <p className="mt-1 font-display text-4xl font-semibold tracking-tight tabular-nums">
-            <span className="text-white/40">$</span>
+          <p className="mt-4 text-xs text-on-dark-subtle">Whole trip</p>
+          <p className="mt-1 font-price text-4xl font-semibold tracking-tight tabular-nums">
+            <span className="text-on-dark-subtle">$</span>
             {budget.toLocaleString("en-US")}
           </p>
 
@@ -92,7 +98,7 @@ export function Planner() {
             aria-valuetext={`$${budget.toLocaleString("en-US")}`}
             className="mt-6 h-1 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-white"
           />
-          <div className="mt-2 flex justify-between font-mono text-[10px] text-white/35 tabular-nums">
+          <div className="mt-2 flex justify-between font-mono text-[10px] text-on-dark-faint tabular-nums">
             <span>${MIN_BUDGET}</span>
             <span>${MAX_BUDGET.toLocaleString("en-US")}</span>
           </div>
@@ -108,7 +114,7 @@ export function Planner() {
                   "focus-ring rounded-md border px-2.5 py-1 font-mono text-[10px] tabular-nums transition-colors",
                   budget === preset
                     ? "border-white bg-white text-black"
-                    : "border-white/15 text-white/60 hover:border-white/50 hover:text-white",
+                    : "border-line-dark text-on-dark-subtle hover:border-white/50 hover:text-white",
                 )}
               >
                 ${preset.toLocaleString("en-US")}
@@ -116,19 +122,19 @@ export function Planner() {
             ))}
           </div>
 
-          <div className="mt-8 border-t border-dashed border-white/15 pt-4">
+          <div className="mt-8 border-t border-dashed border-line-dark pt-4">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="font-mono text-[10px] tracking-[0.12em] text-white/40 uppercase">
+              <span className="font-mono text-[10px] tracking-[0.12em] text-on-dark-subtle uppercase">
                 Whole trip
               </span>
-              <span className="font-display text-2xl font-semibold tabular-nums">
+              <span className="font-price text-2xl font-semibold tabular-nums">
                 ${total.toLocaleString("en-US")}
               </span>
             </div>
             <p
               className={cn(
                 "mt-2 inline-flex items-center gap-1.5 text-[11px]",
-                remaining >= 0 ? "text-white/80" : "text-terracotta",
+                remaining >= 0 ? "text-on-dark-muted" : "text-lagoon-bright",
               )}
             >
               <Check aria-hidden="true" className="size-3" />
@@ -140,7 +146,7 @@ export function Planner() {
         </div>
 
         <div className="p-5 sm:p-6">
-          <p className="font-mono text-[11px] tracking-[0.14em] text-white/45 uppercase">
+          <p className="font-mono text-[11px] tracking-[0.14em] text-on-dark-subtle uppercase">
             02 — Choose what fits
           </p>
           <div className="mt-4 space-y-1.5">
@@ -161,7 +167,7 @@ export function Planner() {
               return (
                 <div
                   key={part.key}
-                  className="rounded-lg border border-white/10 bg-white/[0.02]"
+                  className="rounded-lg border border-line-dark bg-white/[0.02]"
                 >
                   <button
                     type="button"
@@ -174,20 +180,20 @@ export function Planner() {
                     className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left"
                   >
                     <span>
-                      <span className="block font-mono text-[10px] tracking-[0.12em] text-white/45 uppercase">
+                      <span className="block font-mono text-[10px] tracking-[0.12em] text-on-dark-subtle uppercase">
                         {part.label}
                       </span>
                       <span className="mt-0.5 block text-sm font-medium">
                         {selected?.name ?? "Choose an option"}
                       </span>
                     </span>
-                    <span className="shrink-0 font-display text-sm font-semibold tabular-nums">
+                    <span className="shrink-0 font-price text-sm font-semibold tabular-nums">
                       ${selected?.price ?? 0}
                     </span>
                   </button>
 
                   {isOpen && (
-                    <div className="space-y-1 border-t border-white/[0.08] px-2.5 py-2">
+                    <div className="space-y-1 border-t border-line-dark px-2.5 py-2">
                       {part.options.map((option) => {
                         const fits =
                           spentElsewhere + option.price <= budget;
@@ -203,8 +209,8 @@ export function Planner() {
                               isSelected
                                 ? "bg-white text-black"
                                 : fits
-                                  ? "text-white/75 hover:bg-white/[0.06]"
-                                  : "cursor-not-allowed text-white/30",
+                                  ? "text-on-dark-muted hover:bg-white/[0.06]"
+                                  : "cursor-not-allowed text-on-dark-faint",
                             )}
                           >
                             <span className="min-w-0">
@@ -215,7 +221,7 @@ export function Planner() {
                                 {option.detail}
                               </span>
                             </span>
-                            <span className="shrink-0 font-mono text-xs tabular-nums">
+                            <span className="shrink-0 font-price text-xs tabular-nums">
                               ${option.price}
                             </span>
                           </button>
@@ -228,7 +234,7 @@ export function Planner() {
             })}
           </div>
 
-          <p className="mt-4 flex items-center gap-1.5 text-[11px] text-white/40">
+          <p className="mt-4 flex items-center gap-1.5 text-[11px] text-on-dark-subtle">
             <Plane aria-hidden="true" className="size-3.5" />
             Prices are illustrative while live market data is connected.
           </p>

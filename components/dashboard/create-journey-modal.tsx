@@ -26,6 +26,13 @@ import {
   citiesForCountry,
   listCountries,
 } from "@/lib/journey-engine";
+import {
+  checkOutFor,
+  defaultCheckIn,
+  formatShortDate,
+  todayISO,
+} from "@/lib/dates";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 const MapCanvas = dynamic(
@@ -41,7 +48,11 @@ export type NewJourneyDraft = {
   city: string;
   nights: number;
   budget: number;
+  checkIn: string;
   firstMessage: string;
+  /** Home pickup point captured on the map (for home ↔ airport transfers). */
+  originCoords?: { lat: number; lng: number } | null;
+  originAddress?: string;
 };
 
 const BUDGET_PRESETS = [500, 750, 1000, 1500];
@@ -75,6 +86,7 @@ export function CreateJourneyModal({
   const cities = useMemo(() => citiesForCountry(country), [country]);
   const [city, setCity] = useState("Lisbon");
   const [nights, setNights] = useState(5);
+  const [checkIn, setCheckIn] = useState(() => defaultCheckIn());
   const [budget, setBudget] = useState("750");
   const [touched, setTouched] = useState(false);
 
@@ -200,9 +212,12 @@ export function CreateJourneyModal({
   const parsedBudget = Number.parseInt(budget.replace(/[^\d]/g, ""), 10);
   const budgetValid = Number.isFinite(parsedBudget) && parsedBudget >= 150;
   const safeNights = Math.min(30, Math.max(1, Math.round(nights) || 5));
+  const minDate = todayISO();
+  const safeCheckIn = checkIn && checkIn >= minDate ? checkIn : defaultCheckIn();
+  const safeCheckOut = checkOutFor(safeCheckIn, safeNights);
   const originLabel = origin.trim() || "London";
   // When the pin was moved, include the street address in the first message so
-  // the agent can pick up the taxi from the exact spot.
+  // the agent can pick up the transfer from the exact spot.
   const pickupDetail = address.trim();
   const fromPhrase = pickupDetail
     ? `${originLabel} (pickup at ${pickupDetail})`
@@ -217,7 +232,10 @@ export function CreateJourneyModal({
       city,
       nights: safeNights,
       budget: parsedBudget,
-      firstMessage: `Plan a ${safeNights}-night trip from ${fromPhrase} to ${city}, ${country} for $${parsedBudget.toLocaleString("en-US")}`,
+      checkIn: safeCheckIn,
+      firstMessage: `Plan a ${safeNights}-night trip from ${fromPhrase} to ${city}, ${country} for $${parsedBudget.toLocaleString("en-US")}, check-in ${safeCheckIn}`,
+      originCoords: originCoords ? { lat: originCoords.lat, lng: originCoords.lng } : null,
+      originAddress: pickupDetail || undefined,
     });
   };
 
@@ -231,10 +249,10 @@ export function CreateJourneyModal({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="modal-in flex max-h-[94svh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-ink/10 bg-white text-ink shadow-[0_30px_80px_-30px_rgb(43_33_27/0.45)] sm:max-h-[92svh] sm:rounded-2xl">
+      <div className="modal-in flex max-h-[94svh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-line bg-white text-ink shadow-[0_30px_80px_-30px_rgb(30_22_17/0.45)] sm:max-h-[92svh] sm:rounded-2xl">
         <div className="flex items-start justify-between gap-4 px-5 pt-5 pb-3 sm:px-7 sm:pt-6">
           <div>
-            <p className="text-[11px] font-semibold tracking-[0.16em] text-terracotta-deep uppercase">
+            <p className="text-[11px] font-semibold tracking-[0.16em] text-lagoon-deep uppercase">
               New journey
             </p>
             <h2
@@ -248,18 +266,21 @@ export function CreateJourneyModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="focus-ring grid size-8 shrink-0 place-items-center rounded-lg text-ink/50 transition-colors hover:bg-cream hover:text-ink"
+            className="focus-ring grid size-8 shrink-0 place-items-center rounded-lg text-ink-3 transition-colors hover:bg-cream hover:text-ink"
           >
             <X aria-hidden="true" className="size-4" />
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 sm:px-7 sm:pb-7">
+        <ScrollArea
+          className="min-h-0 flex-1"
+          viewportClassName="px-5 pb-5 sm:px-7 sm:pb-7"
+        >
           {/* FROM — postcode / place search + map */}
-          <div className="rounded-2xl border border-ink/[0.08] bg-cream/60 p-3.5 sm:p-4">
+          <div className="rounded-2xl border border-line bg-cream/60 p-3.5 sm:p-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.14em] text-ink/55 uppercase">
-                <span className="grid size-5 place-items-center rounded-full bg-terracotta text-white">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.14em] text-ink-3 uppercase">
+                <span className="grid size-5 place-items-center rounded-full bg-lagoon text-white">
                   <Plane aria-hidden="true" className="size-3 -rotate-45" />
                 </span>
                 From
@@ -268,7 +289,7 @@ export function CreateJourneyModal({
                 type="button"
                 onClick={useMyLocation}
                 disabled={locating}
-                className="focus-ring inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-semibold text-terracotta-deep transition-colors hover:bg-clay disabled:opacity-60"
+                className="focus-ring inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-semibold text-lagoon-deep transition-colors hover:bg-clay disabled:opacity-60"
               >
                 <LocateFixed
                   aria-hidden="true"
@@ -279,8 +300,8 @@ export function CreateJourneyModal({
             </div>
 
             <div ref={searchBoxRef} className="relative mt-2">
-              <div className="flex items-center gap-2 rounded-xl border border-ink/10 bg-white px-3 focus-within:border-terracotta/50 focus-within:ring-2 focus-within:ring-terracotta/10">
-                <Search aria-hidden="true" className="size-4 shrink-0 text-ink/40" />
+              <div className="flex items-center gap-2 rounded-xl border border-line bg-white px-3 focus-within:border-lagoon/50 focus-within:ring-2 focus-within:ring-lagoon/10">
+                <Search aria-hidden="true" className="size-4 shrink-0 text-ink-3" />
                 <label htmlFor="origin-search" className="sr-only">
                   Your starting postcode or place
                 </label>
@@ -307,51 +328,53 @@ export function CreateJourneyModal({
                       if (suggestions[0]) choosePlace(suggestions[0]);
                     }
                   }}
-                  className="h-11 w-full min-w-0 bg-transparent text-sm font-medium text-ink outline-none placeholder:font-normal placeholder:text-ink/35"
+                  className="h-11 w-full min-w-0 bg-transparent text-sm font-medium text-ink outline-none placeholder:font-normal placeholder:text-ink-3"
                 />
                 {searching && (
                   <span
                     aria-hidden="true"
-                    className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-ink/20 border-t-terracotta"
+                    className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-line-strong border-t-lagoon"
                   />
                 )}
               </div>
 
               {searchOpen && (
-                <div className="card-shadow absolute top-[calc(100%+6px)] right-0 left-0 z-30 overflow-hidden rounded-xl border border-ink/10 bg-white">
+                <div className="card-shadow absolute top-[calc(100%+6px)] right-0 left-0 z-30 overflow-hidden rounded-xl border border-line bg-white">
                   {suggestions.length === 0 ? (
-                    <p className="px-3.5 py-3 text-xs text-ink/50">
+                    <p className="px-3.5 py-3 text-xs text-ink-3">
                       No places found. Try a postcode or nearby town, or tap the map.
                     </p>
                   ) : (
-                    <ul className="max-h-56 overflow-y-auto py-1">
-                      {suggestions.map((place, index) => (
-                        <li key={`${place.label}-${index}`}>
-                          <button
-                            type="button"
-                            onClick={() => choosePlace(place)}
-                            className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-ink transition-colors hover:bg-cream"
-                          >
-                            <MapPin
-                              aria-hidden="true"
-                              className="size-3.5 shrink-0 text-terracotta"
-                            />
-                            <span className="min-w-0 flex-1 truncate">
-                              {place.label}
-                            </span>
-                            <span className="shrink-0 font-mono text-[10px] text-ink/35">
-                              {place.source === "local" ? "Popular" : "OSM"}
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
+                    <ScrollArea className="max-h-56" viewportClassName="py-1">
+                      <ul>
+                        {suggestions.map((place, index) => (
+                          <li key={`${place.label}-${index}`}>
+                            <button
+                              type="button"
+                              onClick={() => choosePlace(place)}
+                              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-ink transition-colors hover:bg-cream"
+                            >
+                              <MapPin
+                                aria-hidden="true"
+                                className="size-3.5 shrink-0 text-lagoon"
+                              />
+                              <span className="min-w-0 flex-1 truncate">
+                                {place.label}
+                              </span>
+                              <span className="shrink-0 font-mono text-[10px] text-ink-4">
+                                {place.source === "local" ? "Popular" : "OSM"}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </ScrollArea>
                   )}
                 </div>
               )}
             </div>
 
-            <div className="relative mt-2.5 h-[210px] overflow-hidden rounded-xl border border-ink/[0.08] bg-clay sm:h-[230px]">
+            <div className="relative mt-2.5 h-[210px] overflow-hidden rounded-xl border border-line bg-clay sm:h-[230px]">
               <MapCanvas
                 center={mapCenter}
                 zoom={mapZoom}
@@ -361,16 +384,16 @@ export function CreateJourneyModal({
                 onPick={(lat, lng, source) => void pickOnMap(lat, lng, source)}
                 onZoomChange={setMapZoom}
               />
-              <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-[700] inline-flex items-center gap-1.5 rounded-full bg-white/92 px-2.5 py-1 text-[10px] font-semibold text-ink/65 shadow-sm backdrop-blur-sm">
-                <Move aria-hidden="true" className="size-3 text-terracotta" />
+              <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-[700] inline-flex items-center gap-1.5 rounded-full bg-white/92 px-2.5 py-1 text-[10px] font-semibold text-ink-2 shadow-sm backdrop-blur-sm">
+                <Move aria-hidden="true" className="size-3 text-lagoon" />
                 Drag the pin or tap the map to set your pickup point
               </div>
             </div>
 
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <p className="inline-flex min-w-0 items-center gap-1.5 text-xs text-ink/60">
-                  <MapPin aria-hidden="true" className="size-3.5 shrink-0 text-terracotta" />
+                <p className="inline-flex min-w-0 items-center gap-1.5 text-xs text-ink-3">
+                  <MapPin aria-hidden="true" className="size-3.5 shrink-0 text-lagoon" />
                   <span className="truncate">
                     Departing from{" "}
                     <strong className="font-semibold text-ink">
@@ -379,13 +402,13 @@ export function CreateJourneyModal({
                   </span>
                 </p>
                 {pickupDetail && (
-                  <p className="mt-1 inline-flex max-w-full items-center gap-1.5 rounded-lg bg-white px-2 py-1 text-[11px] leading-snug text-ink/65">
+                  <p className="mt-1 inline-flex max-w-full items-center gap-1.5 rounded-lg bg-white px-2 py-1 text-[11px] leading-snug text-ink-2">
                     <Check
                       aria-hidden="true"
-                      className="size-3 shrink-0 text-sage"
+                      className="size-3 shrink-0 text-ink-700"
                     />
                     <span className="min-w-0 truncate">{pickupDetail}</span>
-                    <span className="shrink-0 rounded-full bg-sage-mist px-1.5 py-0.5 text-[9px] font-semibold text-sage-deep">
+                    <span className="shrink-0 rounded-full bg-ink-100 px-1.5 py-0.5 text-[9px] font-semibold text-ink-800">
                       {mapZoom >= 15 ? "Street view" : "Pickup pin"}
                     </span>
                   </p>
@@ -406,7 +429,7 @@ export function CreateJourneyModal({
                       "focus-ring rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
                       originLabel.startsWith(quick)
                         ? "border-ink bg-ink text-white"
-                        : "border-ink/10 bg-white text-ink/60 hover:border-terracotta/40",
+                        : "border-line bg-white text-ink-3 hover:border-lagoon/40",
                     )}
                   >
                     {quick}
@@ -415,16 +438,16 @@ export function CreateJourneyModal({
               </div>
             </div>
             {mapError && (
-              <p role="alert" className="mt-2 text-xs text-terracotta-deep">
+              <p role="alert" className="mt-2 text-xs text-lagoon-deep">
                 {mapError}
               </p>
             )}
           </div>
 
           {/* TO — country + city */}
-          <div className="relative mt-3 rounded-2xl border border-ink/[0.08] bg-cream/60 p-3.5 sm:p-4">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.14em] text-ink/55 uppercase">
-              <span className="grid size-5 place-items-center rounded-full bg-sage text-white">
+          <div className="relative mt-3 rounded-2xl border border-line bg-cream/60 p-3.5 sm:p-4">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.14em] text-ink-3 uppercase">
+              <span className="grid size-5 place-items-center rounded-full bg-ink-800 text-white">
                 <MapPin aria-hidden="true" className="size-3" />
               </span>
               To
@@ -432,7 +455,7 @@ export function CreateJourneyModal({
 
             <div className="mt-2 grid gap-3 sm:grid-cols-2">
               <label className="block">
-                <span className="text-xs text-xs font-semibold text-ink/55">Country</span>
+                <span className="text-xs text-xs font-semibold text-ink-3">Country</span>
                 <select
                   value={country}
                   onChange={(event) => {
@@ -441,7 +464,7 @@ export function CreateJourneyModal({
                     const first = citiesForCountry(next)[0];
                     setCity(first?.city ?? "");
                   }}
-                  className="focus-ring mt-1 h-11 w-full rounded-xl border border-ink/10 bg-white px-3 text-sm font-medium text-ink outline-none focus:border-terracotta/50"
+                  className="focus-ring mt-1 h-11 w-full rounded-xl border border-line bg-white px-3 text-sm font-medium text-ink outline-none focus:border-lagoon/50"
                 >
                   {countries.map((name) => (
                     <option key={name} value={name}>
@@ -451,11 +474,11 @@ export function CreateJourneyModal({
                 </select>
               </label>
               <label className="block">
-                <span className="text-xs font-semibold text-xs font-semibold text-ink/55">City</span>
+                <span className="text-xs font-semibold text-xs font-semibold text-ink-3">City</span>
                 <select
                   value={city}
                   onChange={(event) => setCity(event.target.value)}
-                  className="focus-ring mt-1 h-11 w-full rounded-xl border border-ink/10 bg-white px-3 text-sm font-medium text-ink outline-none focus:border-terracotta/50"
+                  className="focus-ring mt-1 h-11 w-full rounded-xl border border-line bg-white px-3 text-sm font-medium text-ink outline-none focus:border-lagoon/50"
                 >
                   {cities.map((item) => (
                     <option key={item.city} value={item.city}>
@@ -467,36 +490,67 @@ export function CreateJourneyModal({
             </div>
 
             {destinationCoords && (
-              <p className="mt-2.5 flex items-center gap-1.5 text-xs text-ink/50">
+              <p className="mt-2.5 flex items-center gap-1.5 text-xs text-ink-3">
                 <ArrowRight aria-hidden="true" className="size-3.5" />
                 {originLabel} → {city}, {country}
-                <span className="ml-1 rounded-full bg-sage-mist px-2 py-0.5 text-[10px] font-semibold text-sage-deep">
+                <span className="ml-1 rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-semibold text-ink-800">
                   {cityCoords(city) ? "Mapped" : "Offline map"}
                 </span>
               </p>
             )}
           </div>
 
+          {/* Departure date */}
+          <div className="mt-3 rounded-2xl border border-line bg-white p-3.5 sm:p-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <label htmlFor="new-checkin" className="block min-w-[11rem] flex-1">
+                <span className="text-xs font-semibold text-ink-3">
+                  Departure date
+                </span>
+                <input
+                  id="new-checkin"
+                  type="date"
+                  min={minDate}
+                  value={safeCheckIn}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setCheckIn(next && next >= minDate ? next : defaultCheckIn());
+                  }}
+                  className="focus-ring mt-1 h-11 w-full rounded-xl border border-line bg-white px-3 text-sm font-medium text-ink outline-none focus:border-lagoon/50"
+                />
+              </label>
+              <p className="text-xs leading-relaxed text-ink-3 sm:text-right">
+                <span className="block font-semibold text-ink-2">
+                  {formatShortDate(safeCheckIn)}
+                </span>
+                Check-out {formatShortDate(safeCheckOut)}
+                <span className="block text-[11px] text-ink-3">
+                  Live Hotelbeds prices are fetched for these exact dates
+                </span>
+              </p>
+            </div>
+          </div>
+
           {/* Budget + nights */}
           <div className="mt-3 grid gap-3 sm:grid-cols-[1.15fr_0.85fr]">
-            <div className="rounded-2xl border border-ink/[0.08] bg-white p-3.5 sm:p-4">
+            <div className="rounded-2xl border border-line bg-white p-3.5 sm:p-4">
               <div className="flex items-baseline justify-between gap-2">
-                <label htmlFor="new-budget" className="text-xs font-semibold text-ink/55">
+                <label htmlFor="new-budget" className="text-xs font-semibold text-ink-3">
                   Whole-trip budget
                 </label>
-                <span className="font-mono text-[10px] text-ink/40">
-                  flights + stay + taxi + experiences
+                <span className="hidden text-[10px] text-ink-3 sm:inline">
+                  flights + stay + transportation + experiences
                 </span>
               </div>
               <div
                 className={cn(
-                  "mt-1.5 flex items-center gap-2 rounded-xl border bg-white px-3 transition-colors focus-within:ring-2 focus-within:ring-terracotta/15",
+                  "mt-1.5 flex items-center gap-2 rounded-xl border bg-white px-3 transition-colors focus-within:ring-2 focus-within:ring-lagoon/15",
                   touched && !budgetValid
-                    ? "border-terracotta"
-                    : "border-ink/10 focus-within:border-terracotta/50",
+                    ? "border-lagoon"
+                    : "border-line focus-within:border-lagoon/50",
                 )}
               >
-                <span className="font-display text-xl font-semibold text-terracotta">$</span>
+                <span className="font-price text-xl font-semibold text-lagoon">$</span>
                 <input
                   id="new-budget"
                   type="text"
@@ -504,11 +558,11 @@ export function CreateJourneyModal({
                   autoComplete="off"
                   value={budget}
                   onChange={(event) => setBudget(event.target.value)}
-                  className="h-11 w-full min-w-0 border-0 bg-transparent font-display text-2xl font-semibold tracking-tight text-ink outline-none"
+                  className="h-11 w-full min-w-0 border-0 bg-transparent font-price text-2xl font-semibold tracking-tight text-ink tabular-nums outline-none"
                 />
               </div>
               {touched && !budgetValid && (
-                <p className="mt-1.5 text-xs text-terracotta-deep">
+                <p className="mt-1.5 text-xs text-lagoon-deep">
                   Enter a budget of at least $150.
                 </p>
               )}
@@ -519,10 +573,10 @@ export function CreateJourneyModal({
                     type="button"
                     onClick={() => setBudget(String(preset))}
                     className={cn(
-                      "focus-ring rounded-md border px-2.5 py-1 font-mono text-[11px] tabular-nums transition-colors",
+                      "focus-ring rounded-md border px-2.5 py-1 font-price text-[11px] tabular-nums transition-colors",
                       parsedBudget === preset
-                        ? "border-terracotta bg-terracotta text-white"
-                        : "border-ink/10 bg-cream text-ink/65 hover:border-terracotta/40",
+                        ? "border-lagoon bg-lagoon text-white"
+                        : "border-line bg-cream text-ink-2 hover:border-lagoon/40",
                     )}
                   >
                     ${preset.toLocaleString("en-US")}
@@ -531,8 +585,8 @@ export function CreateJourneyModal({
               </div>
             </div>
 
-            <div className="rounded-2xl border border-ink/[0.08] bg-white p-3.5 sm:p-4">
-              <span className="text-xs font-semibold text-ink/55">Nights</span>
+            <div className="rounded-2xl border border-line bg-white p-3.5 sm:p-4">
+              <span className="text-xs font-semibold text-ink-3">Nights</span>
               <div className="mt-2 grid grid-cols-4 gap-1.5">
                 {NIGHT_PRESETS.map((preset) => (
                   <button
@@ -543,32 +597,32 @@ export function CreateJourneyModal({
                       "focus-ring rounded-lg border px-1 py-2 text-xs font-semibold transition-colors",
                       safeNights === preset
                         ? "border-ink bg-ink text-white"
-                        : "border-ink/10 bg-cream text-ink/65 hover:border-ink/30",
+                        : "border-line bg-cream text-ink-2 hover:border-line-strong",
                     )}
                   >
                     {preset}
                   </button>
                 ))}
               </div>
-              <p className="mt-2 text-[11px] leading-relaxed text-ink/45">
+              <p className="mt-2 text-[11px] leading-relaxed text-ink-3">
                 {safeNights} {safeNights === 1 ? "night" : "nights"} in {city}
               </p>
             </div>
           </div>
-        </div>
+        </ScrollArea>
 
-        <div className="flex flex-col-reverse gap-2 border-t border-ink/[0.07] bg-cream/50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
-          <p className="inline-flex min-w-0 items-center gap-1.5 text-xs text-ink/55">
-            <ArrowLeftRight aria-hidden="true" className="size-3.5 shrink-0 text-terracotta" />
+        <div className="flex flex-col-reverse gap-2 border-t border-line bg-cream/50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+          <p className="inline-flex min-w-0 items-center gap-1.5 text-xs text-ink-3">
+            <ArrowLeftRight aria-hidden="true" className="size-3.5 shrink-0 text-lagoon" />
             <span className="truncate">
-              {originLabel} → {city}, {country} · {safeNights} nights
+              {originLabel} → {city}, {country} · {safeNights} nights · {formatShortDate(safeCheckIn)}
             </span>
           </p>
           <button
             type="button"
             onClick={submit}
             disabled={creating}
-            className="focus-ring inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-terracotta px-5 text-sm font-semibold text-white transition-colors hover:bg-terracotta-deep disabled:opacity-60"
+            className="focus-ring inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-lagoon px-5 text-sm font-semibold text-white transition-colors hover:bg-lagoon-deep disabled:opacity-60"
           >
             {creating ? "Starting…" : "Start planning"}
             <ArrowRight aria-hidden="true" className="size-4" />

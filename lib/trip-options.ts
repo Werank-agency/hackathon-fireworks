@@ -77,7 +77,7 @@ const flightDefs: OptionDef[] = [
 const transportDefs: OptionDef[] = [
   {
     id: "taxis",
-    name: "Airport taxi + 2 city rides",
+    name: "Airport transfer + 2 city rides",
     detail: "Door to door, 3 rides",
     tag: "Recommended",
     route: "Airport → Alfama",
@@ -183,7 +183,7 @@ export function buildTripOptions(budget: number): TripPart[] {
     },
     {
       key: "transport",
-      label: "Taxi",
+      label: "Transportation",
       options: priceOptions(transportDefs, safeBudget),
     },
     {
