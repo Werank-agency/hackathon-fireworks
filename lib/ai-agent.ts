@@ -22,7 +22,6 @@ import {
   defaultSelections,
   experienceIdsOf,
   findCity,
-  findCityByCountry,
   findCityMention,
   getCityInfo,
   selectedOptions,
@@ -36,8 +35,11 @@ import {
   nightsBetween,
   normalizeCheckIn,
 } from "@/lib/dates";
-import { fetchLiveInventory, refreshPlanTransfers } from "@/lib/hotelbeds/service";
+import { searchFlights } from "@/lib/gateway/flights";
+import { resolveFlightCity } from "@/lib/gateway/places";
+import { fetchLiveInventory, refreshForBudget, refreshPlanTransfers } from "@/lib/inventory/service";
 import { countryNameForCity } from "@/lib/airports-dataset";
+import { parseTripRoute, resolvePlace } from "@/lib/trip-route";
 import type {
   JourneyPartKey,
   HomeLocation,
@@ -134,12 +136,16 @@ function parseNights(text: string): number | null {
 }
 
 function parseOrigin(text: string): string | null {
+  const route = parseTripRoute(text);
+  if (route.origin) return route.origin;
   const fromMatch = text.match(
-    /\b(?:from|leaving from|flying from|departing from|departing from|pick me up from|pickup from|pick up from)\s+([A-Za-z][A-Za-z .'-]{1,40}?)(?=\s+(?:to|for|on|in|with|under|budget|please|and)\b|[,.!?]|$)/i,
+    /\b(?:from|leaving from|flying from|departing from|pick me up from|pickup from|pick up from)\s+([A-Za-z][A-Za-z .'-]{1,40}?)(?=\s+(?:to|for|on|in|with|under|budget|please|and)\b|[,.!?]|$)/i,
   );
   if (fromMatch) {
     const place = fromMatch[1].trim();
-    if (place && !/^\d+\s*nights?$/i.test(place)) return place;
+    if (place && !/^\d+\s*nights?$/i.test(place)) {
+      return resolvePlace(place)?.city ?? place;
+    }
   }
   return null;
 }
@@ -226,21 +232,13 @@ function parseCheckOut(text: string): string | null {
 }
 
 function parseDestination(text: string): { country: string; city: string } | null {
+  const route = parseTripRoute(text);
+  if (route.city) {
+    const country = route.country || countryNameForCity(route.city) || route.city;
+    return { country, city: route.city };
+  }
   const mention = findCityMention(text);
   if (mention) return { country: mention.country, city: mention.city };
-  const toMatch = text.match(/\b(?:to|visit|go to|in)\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)/);
-  if (toMatch) {
-    const city = toMatch[1];
-    const info = findCityByCountry(city);
-    if (info && info.city.toLowerCase() === city.toLowerCase()) {
-      return { country: info.country, city: info.city };
-    }
-    // Arbitrary destination city: resolve its country from the world airport
-    // dataset (e.g. "Rio de Janeiro" -> "Brazil").
-    if (!/^(?:the|a|an|my|this|that|it)$/i.test(city)) {
-      return { country: countryNameForCity(city), city };
-    }
-  }
   return null;
 }
 
@@ -352,6 +350,8 @@ type OfflinePlanResult = {
   intent: "new" | "amend";
   /** True when destination/dates/nights changed and live inventory must be refreshed. */
   needsLive: boolean;
+  /** True when only the budget changed, so stays and transportation must be reloaded. */
+  needsBudget: boolean;
   /** True when the stay or flight changed, so airport transfers must be re-routed. */
   needsTransfers: boolean;
   info: ReturnType<typeof getCityInfo>;
@@ -530,6 +530,7 @@ function offlinePlan(
         plan: applyChanges(base, changes),
         intent: "new",
         needsLive: false,
+        needsBudget: false,
         needsTransfers: Boolean(cheaper || upgrade || stayFeatures || transport?.pickup),
         info,
         checkIn,
@@ -548,6 +549,7 @@ function offlinePlan(
       plan,
       intent: "new",
       needsLive: true,
+      needsBudget: false,
       needsTransfers: false,
       info,
       checkIn,
@@ -630,6 +632,9 @@ function offlinePlan(
   }
 
   const plan = applyChanges(previous, changes);
+  const budgetChanged =
+    (budgetNumber != null && clampBudget(budgetNumber) !== previous.budget) || Boolean(cheaper);
+  const datesOrNightsChanged = datesChanged || nextNights !== previous.nights;
   const stayOrFlightChanged = Boolean(
     (directSelection && (directSelection.stay || directSelection.flight)) ||
       wantsOtherStays ||
@@ -641,7 +646,8 @@ function offlinePlan(
   return {
     plan,
     intent: "amend",
-    needsLive: datesChanged || nextNights !== previous.nights,
+    needsLive: datesOrNightsChanged,
+    needsBudget: budgetChanged && !datesOrNightsChanged,
     needsTransfers: stayOrFlightChanged,
     info: getCityInfo(plan.country, plan.city),
     checkIn: plan.checkIn ?? checkIn,
@@ -649,7 +655,21 @@ function offlinePlan(
   };
 }
 
-/** Fetches Hotelbeds inventory for a destination + dates + budget. Never throws. */
+function inventoryParty(plan?: JourneyPlan | null, interests?: string[]) {
+  const asked = interests ?? plan?.preferences.experienceInterests ?? [];
+  return {
+    adults: Math.max(1, plan?.preferences.adults ?? 2),
+    children: Math.max(0, plan?.preferences.children ?? 0),
+    allowConnectivity: asked.some((interest) => /sim|wifi|wi-fi|data|esim/i.test(interest)),
+  };
+}
+
+/** True when any part of the plan is backed by live inventory. */
+function planHasLive(plan: JourneyPlan | null | undefined): boolean {
+  return Boolean(plan?.parts.some((part) => part.options.some((o) => o.source === "live")));
+}
+
+/** Fetches live inventory for a destination + dates + budget. Never throws. */
 async function loadLiveInventory(params: {
   city: string;
   country: string;
@@ -659,9 +679,13 @@ async function loadLiveInventory(params: {
   origin?: string;
   homeLocation?: HomeLocation;
   budget?: number;
+  adults?: number;
+  children?: number;
+  childAges?: number[];
+  allowConnectivity?: boolean;
 }): Promise<LiveInventory | null> {
   try {
-    return await fetchLiveInventory({
+    const live = await fetchLiveInventory({
       city: params.city,
       country: params.country,
       checkIn: params.checkIn,
@@ -670,10 +694,25 @@ async function loadLiveInventory(params: {
       origin: params.origin,
       homeLocation: params.homeLocation,
       budget: params.budget,
+      adults: params.adults,
+      children: params.children,
+      childAges: params.childAges,
+      allowConnectivity: params.allowConnectivity,
     });
+    console.info("[gateway] live inventory", {
+      city: params.city,
+      checkIn: params.checkIn,
+      flights: live.flights?.length ?? 0,
+      stays: live.stays?.length ?? 0,
+      experiences: live.experiences?.length ?? 0,
+      carHire: live.carHire?.length ?? 0,
+      failures: live.failures ?? [],
+    });
+    return live;
   } catch (error) {
-    console.error("[hotelbeds] live inventory failed", error instanceof Error ? error.message : error);
+    console.error("[gateway] live inventory failed", error instanceof Error ? error.message : error);
     return {
+      flights: null,
       stays: null,
       experiences: null,
       transports: null,
@@ -681,6 +720,50 @@ async function loadLiveInventory(params: {
       failures: ["Live inventory is unavailable — showing illustrative options."],
     };
   }
+}
+
+/** Builds or upgrades a plan with live inventory so the UI never sticks on illustrative mocks. */
+async function hydrateWithLiveInventory(params: {
+  plan: JourneyPlan;
+  homeLocation?: HomeLocation;
+  write?: (step: JourneyStep) => void;
+}): Promise<JourneyPlan> {
+  const missingLive = params.plan.parts.some(
+    (part) => !part.options.some((option) => option.source === "live"),
+  );
+  if (planHasLive(params.plan) && !missingLive) return params.plan;
+  const checkIn = normalizeCheckIn(params.plan.checkIn ?? params.plan.preferences.checkIn ?? defaultCheckIn());
+  const checkOut = params.plan.checkOut ?? checkOutFor(checkIn, params.plan.nights);
+  const step: JourneyStep = {
+    id: "live-search",
+    label: "Checking live availability",
+    detail: `${params.plan.nights} nights in ${params.plan.city} · ${formatDateRange(checkIn, checkOut)}`,
+    status: "active",
+    meta: "live",
+  };
+  params.write?.(step);
+  const live = await loadLiveInventory({
+    city: params.plan.city,
+    country: params.plan.country,
+    checkIn,
+    checkOut,
+    nights: params.plan.nights,
+    origin: params.plan.origin,
+    homeLocation: params.homeLocation ?? params.plan.preferences.homeLocation,
+    budget: params.plan.budget,
+    ...inventoryParty(params.plan),
+  });
+  params.write?.({ ...step, status: "done" });
+  if (!live) return params.plan;
+  const next = applyChanges(params.plan, {
+    country: params.plan.country,
+    city: params.plan.city,
+    nights: params.plan.nights,
+    checkIn,
+    live,
+    preferences: params.homeLocation ? { homeLocation: params.homeLocation } : undefined,
+  });
+  return reconcileTransfers(next, params.homeLocation);
 }
 
 /* ---------------------------------- shared streaming helpers ---------------------------------- */
@@ -692,7 +775,7 @@ function optionCount(plan: JourneyPlan, key: JourneyPartKey): number {
 function liveLabel(plan: JourneyPlan, key: JourneyPartKey): string {
   const part = plan.parts.find((p) => p.key === key);
   if (!part?.options.some((o) => o.source === "live")) return "illustrative";
-  return key === "flight" ? "Duffel" : "Hotelbeds";
+  return "live";
 }
 
 /** Streams the research steps with small pauses so the UI feels alive. */
@@ -724,8 +807,8 @@ async function streamResearch(ctx: ToolContext, plan: JourneyPlan, intent: strin
     {
       label: "Searching flights",
       detail:
-        liveLabel(plan, "flight") === "Duffel"
-          ? `Duffel · ${flightCount} live fare${flightCount === 1 ? "" : "s"} ${origin} ⇄ ${plan.city}`
+        liveLabel(plan, "flight") === "live"
+          ? `${flightCount} live fare${flightCount === 1 ? "" : "s"} ${origin} ⇄ ${plan.city}`
           : `${origin} → ${plan.city} · fares compared · 3 shortlisted`,
       meta: "0.8s",
       wait: 220,
@@ -735,8 +818,8 @@ async function streamResearch(ctx: ToolContext, plan: JourneyPlan, intent: strin
     {
       label: "Scanning stays",
       detail:
-        liveLabel(plan, "stay") === "Hotelbeds"
-          ? `Hotelbeds · ${stayCount} live option${stayCount === 1 ? "" : "s"} in ${plan.city}`
+        liveLabel(plan, "stay") === "live"
+          ? `${stayCount} live option${stayCount === 1 ? "" : "s"} in ${plan.city}`
           : plan.preferences.stayFeatures?.length
             ? `Filtering for ${plan.preferences.stayFeatures.join(", ")} in ${plan.city}`
             : `Places in ${plan.city} that fit your number`,
@@ -746,11 +829,11 @@ async function streamResearch(ctx: ToolContext, plan: JourneyPlan, intent: strin
       sites: 1,
     },
     {
-      label: "Checking airport transfers",
+      label: "Checking transportation",
       detail:
-        liveLabel(plan, "transport") === "Hotelbeds"
-          ? `Hotelbeds home ↔ airport + airport ↔ hotel${carHireCount ? ` + ${carHireCount} car hire` : ""} · ${transportCount} option${transportCount === 1 ? "" : "s"}`
-          : `Home ↔ airport + airport ↔ hotel transfers · ${transportCount} options`,
+        liveLabel(plan, "transport") === "live"
+          ? `Car hire near destination airport${carHireCount ? ` · ${carHireCount} quotes` : ""} · ${transportCount} option${transportCount === 1 ? "" : "s"}`
+          : `Airport ↔ hotel transportation · ${transportCount} options`,
       meta: "0.5s",
       wait: 180,
       part: "transport",
@@ -759,8 +842,8 @@ async function streamResearch(ctx: ToolContext, plan: JourneyPlan, intent: strin
     {
       label: "Finding experiences",
       detail:
-        liveLabel(plan, "experience") === "Hotelbeds"
-          ? `Hotelbeds · ${expCount} live option${expCount === 1 ? "" : "s"} in ${plan.city}`
+        liveLabel(plan, "experience") === "live"
+          ? `${expCount} live option${expCount === 1 ? "" : "s"} in ${plan.city}`
           : plan.preferences.experienceInterests?.length
             ? `Matching ${plan.preferences.experienceInterests.join(", ")} experiences`
             : "Tours, tastings and day trips",
@@ -866,10 +949,10 @@ function offlineReply(plan: JourneyPlan, intent: string, text: string) {
   const leftText = Math.abs(left).toLocaleString("en-US");
   const liveNote = plan.live
     ? [
-        plan.live.flights ? "live Duffel flights" : "",
-        plan.live.stays ? "live Hotelbeds stays" : "",
-        plan.live.transportation || plan.live.carHire ? "live Hotelbeds transportation" : "",
-        plan.live.experiences ? "live Hotelbeds experiences" : "",
+        plan.live.flights ? "live flights" : "",
+        plan.live.stays ? "live stays" : "",
+        plan.live.transportation || plan.live.carHire ? "live car hire" : "",
+        plan.live.experiences ? "live experiences" : "",
       ]
         .filter(Boolean)
         .join(", ")
@@ -885,6 +968,70 @@ function offlineReply(plan: JourneyPlan, intent: string, text: string) {
     return `Updated your ${plan.nights}-night trip to ${plan.city}. ${describeChanges(plan)}`;
   }
   return `Here's a ${plan.nights}-night trip to ${plan.city}, ${plan.country} from ${plan.origin}${sourceLine} that ${left >= 0 ? "fits" : "is slightly over"} your $${plan.budget.toLocaleString("en-US")} budget. Flights, transportation, stay and an experience come to $${plan.total.toLocaleString("en-US")} — ${left >= 0 ? `leaving $${leftText} spare` : `$${leftText} over budget`}. Tell me what you'd like to change and I'll rework it.`;
+}
+
+/**
+ * Runs a full plan turn without tying work to a browser stream. Used when the
+ * traveller leaves mid-research — the journey keeps updating in PocketBase.
+ */
+export async function completeJourneyTurn(
+  messages: JourneyUIMessage[],
+  initialPlan: JourneyPlan | null,
+  homeLocation?: HomeLocation,
+): Promise<{ messages: JourneyUIMessage[]; plan: JourneyPlan }> {
+  const userText = lastUserText(messages);
+  let planned = offlinePlan(userText, initialPlan);
+  let plan = planned.plan;
+
+  if (planned.intent === "amend" && !planned.needsLive) {
+    if (planned.needsBudget) {
+      const live = await refreshForBudget(plan, plan.budget);
+      plan = applyChanges(plan, { live });
+    }
+    if (planned.needsTransfers) {
+      plan = await withRefreshedTransfers(plan, homeLocation);
+    }
+  } else if (planned.needsLive || planned.intent === "new" || !planHasLive(plan)) {
+    const live = await loadLiveInventory({
+      city: planned.info.city,
+      country: planned.info.country,
+      checkIn: planned.checkIn,
+      checkOut: planned.checkOut,
+      nights: plan.nights,
+      origin: plan.origin,
+      homeLocation: homeLocation ?? plan.preferences.homeLocation,
+      budget: plan.budget,
+      ...inventoryParty(plan),
+    });
+    if (live) {
+      plan = applyChanges(plan, {
+        country: planned.info.country,
+        city: planned.info.city,
+        nights: plan.nights,
+        checkIn: planned.checkIn,
+        live,
+        replaceLive: true,
+        preferences: homeLocation ? { homeLocation } : undefined,
+      });
+    }
+    plan = await reconcileTransfers(plan, homeLocation);
+  }
+
+  if (homeLocation) {
+    plan = applyChanges(plan, { preferences: { homeLocation } });
+  }
+
+  const reply = offlineReply(plan, planned.intent, userText);
+  const assistantMessage: JourneyUIMessage = {
+    id: `asst-${Date.now().toString(36)}`,
+    role: "assistant",
+    parts: [{ type: "text", text: reply }],
+  };
+
+  return {
+    plan,
+    messages: [...messages, assistantMessage],
+  };
 }
 
 /** Offline / keyless streaming path using the same UI message stream protocol. */
@@ -931,6 +1078,11 @@ function createOfflineResponse(
       // Amend with no inventory change: answer instantly from the existing plan.
       if (planned.intent === "amend" && !planned.needsLive) {
         let out = planned.plan;
+        if (planned.needsBudget) {
+          const live = await refreshForBudget(out, out.budget);
+          out = applyChanges(out, { live });
+          planned = { ...planned, plan: out };
+        }
         if (planned.needsTransfers) {
           out = await withRefreshedTransfers(out, homeLocation);
           planned = { ...planned, plan: out };
@@ -944,7 +1096,7 @@ function createOfflineResponse(
       // Live inventory is fetched inside the stream so the user sees progress.
       const progressStep: JourneyStep = {
         id: "live-search",
-        label: planned.intent === "new" ? "Checking live flights & Hotelbeds availability" : "Refreshing live flights & Hotelbeds availability",
+        label: planned.intent === "new" ? "Checking live availability" : "Refreshing live availability",
         detail: `${planned.plan.nights} nights in ${planned.plan.city} · ${formatDateRange(planned.checkIn, planned.checkOut)}`,
         status: "active",
         meta: "live",
@@ -960,6 +1112,7 @@ function createOfflineResponse(
         origin: planned.plan.origin,
         homeLocation: ctx.homeLocation ?? planned.plan.preferences.homeLocation,
         budget: planned.plan.budget,
+        ...inventoryParty(planned.plan),
       });
       ctx.write({ ...progressStep, status: "done" });
 
@@ -971,6 +1124,7 @@ function createOfflineResponse(
             nights: basePlan.nights,
             checkIn: planned.checkIn,
             live,
+            replaceLive: true,
             preferences: homeLocation ? { homeLocation } : undefined,
           })
         : basePlan;
@@ -1049,12 +1203,14 @@ function createModelTools(ctx: ToolContext) {
   return {
     research_journey: tool({
       description:
-        "Research a destination for a traveller and return a complete budget-first trip plan with live Duffel flights and live Hotelbeds availability for stays, transportation (airport transfers + car hire) and experiences. Call this for a new journey, or whenever the destination changes. Include origin (where they travel from), check-in date when mentioned, and any preferences they mention (stay features like swimming pool, experience interests like camels, transfer pickup/drop-off, car hire, flight preference).",
+        "Research a destination for a traveller and return a complete budget-first trip plan with live flights, stays, car hire and experiences. Call this for a new journey, or whenever the destination or the from-to route changes. Include origin, destination, party size, check-in date when mentioned, and any preferences. 'From Poland to UK' means origin Poland and destination UK. Countries are resolved to their main city (UK → London, Poland → Warsaw, Ukraine → Kyiv) before the search.",
       inputSchema: z.object({
-        origin: z.string().optional().describe("Where the traveller is leaving from, e.g. London or Oxford Circus"),
-        country: z.string().describe("Destination country, e.g. Portugal"),
-        city: z.string().describe("Destination city, e.g. Lisbon"),
+        origin: z.string().optional().describe("Departure place. A country is resolved to its main city (UK → London, Ukraine → Kyiv) before the flight search."),
+        country: z.string().describe("Destination country, e.g. Poland"),
+        city: z.string().describe("Destination city, e.g. Warsaw. A country such as UK or Poland is resolved to its main city."),
         nights: z.number().describe("Number of nights (1-30)"),
+        adults: z.number().optional().describe("Number of adults, if the traveller said how many people are going"),
+        children: z.number().optional().describe("Number of children aged 0-17, if mentioned"),
         checkIn: z.string().optional().describe("Check-in date YYYY-MM-DD if the traveller gave one"),
         budget: z.number().describe("Whole-trip budget in USD"),
         stayFeatures: z.array(z.string()).optional().describe("Requested stay features, e.g. ['swimming pool']"),
@@ -1072,7 +1228,14 @@ function createModelTools(ctx: ToolContext) {
         summary: z.string().optional().describe("One-sentence plain-English summary of the trip"),
       }),
       execute: async (input) => {
-        const info = findCity(input.country, input.city) ?? getCityInfo(input.country, input.city);
+        const resolvedCity = await resolveFlightCity(input.city);
+        const resolvedCountry =
+          resolvePlace(input.city)?.country ||
+          input.country.trim() ||
+          countryNameForCity(resolvedCity) ||
+          resolvedCity;
+        const info =
+          findCity(resolvedCountry, resolvedCity) ?? getCityInfo(resolvedCountry, resolvedCity);
         const checkIn = normalizeCheckIn(
           input.checkIn && isValidISODate(input.checkIn) ? input.checkIn : ctx.plan?.checkIn ?? defaultCheckIn(),
         );
@@ -1089,12 +1252,14 @@ function createModelTools(ctx: ToolContext) {
               : {}),
           ...(input.flightPreference ? { flightPreference: input.flightPreference } : {}),
           checkIn,
+          adults: Math.max(1, Math.round(input.adults ?? ctx.plan?.preferences.adults ?? 2)),
+          children: Math.max(0, Math.round(input.children ?? ctx.plan?.preferences.children ?? 0)),
         };
-        const origin = input.origin?.trim() || ctx.plan?.origin || DEFAULT_ORIGIN;
+        const origin = await resolveFlightCity(input.origin?.trim() || ctx.plan?.origin || DEFAULT_ORIGIN);
 
         const liveStep: JourneyStep = {
           id: "live-search",
-          label: "Checking live flights & Hotelbeds availability",
+          label: "Checking live availability",
           detail: `${input.nights} nights in ${info.city} · ${formatDateRange(checkIn, checkOut)}`,
           status: "active",
           meta: "live",
@@ -1109,6 +1274,9 @@ function createModelTools(ctx: ToolContext) {
           origin,
           homeLocation: ctx.homeLocation ?? ctx.plan?.preferences.homeLocation,
           budget: input.budget,
+          adults: prefs.adults,
+          children: prefs.children,
+          allowConnectivity: inventoryParty(ctx.plan, input.experienceInterests).allowConnectivity,
         });
         ctx.write({ ...liveStep, status: "done" });
 
@@ -1135,7 +1303,7 @@ function createModelTools(ctx: ToolContext) {
 
     change_budget: tool({
       description:
-        "Change the whole-trip budget for the current journey (e.g. 'change my budget to 600'). Re-prices and re-fits all picks so the total stays within the new budget. Uses the existing live Hotelbeds options (no new API calls).",
+        "Change the whole-trip budget for the current journey (e.g. 'change my budget to 1200' or 'increase my budget to 1200'). Reloads stay and transportation options for the new budget and re-fits every pick so the total stays within it.",
       inputSchema: z.object({
         budget: z.number().describe("New whole-trip budget in USD"),
         note: z.string().optional().describe("Short plain-English note about what changed"),
@@ -1144,13 +1312,24 @@ function createModelTools(ctx: ToolContext) {
         if (!ctx.plan) {
           return { error: "No journey plan exists yet. Call research_journey first." };
         }
-        return commit(applyChanges(ctx.plan, { budget, note }));
+        const nextBudget = clampBudget(budget);
+        const liveStep: JourneyStep = {
+          id: "live-search",
+          label: "Updating stays and transportation",
+          detail: `Budget $${nextBudget.toLocaleString("en-US")}`,
+          status: "active",
+          meta: "live",
+        };
+        ctx.write(liveStep);
+        const live = await refreshForBudget(ctx.plan, nextBudget);
+        ctx.write({ ...liveStep, status: "done" });
+        return commit(applyChanges(ctx.plan, { budget: nextBudget, live, note }));
       },
     }),
 
     change_nights: tool({
       description:
-        "Change the number of nights (or the check-in date) for the current journey. Refreshes live Hotelbeds availability for the new dates.",
+        "Change the number of nights or the check-in date for the current journey. Reloads flights, stays, transportation and experiences for the new dates.",
       inputSchema: z.object({
         nights: z.number().describe("New number of nights (1-30)"),
         checkIn: z.string().optional().describe("New check-in date YYYY-MM-DD if the traveller changed the date"),
@@ -1166,7 +1345,7 @@ function createModelTools(ctx: ToolContext) {
         const nextCheckOut = checkOutFor(nextCheckIn, nights);
         const liveStep: JourneyStep = {
           id: "live-search",
-          label: "Refreshing live flights & Hotelbeds availability",
+          label: "Refreshing live availability",
           detail: `${nights} nights in ${ctx.plan.city} · ${formatDateRange(nextCheckIn, nextCheckOut)}`,
           status: "active",
           meta: "live",
@@ -1180,24 +1359,107 @@ function createModelTools(ctx: ToolContext) {
           nights,
           origin: ctx.plan.origin,
           budget: ctx.plan.budget,
+          ...inventoryParty(ctx.plan),
         });
         ctx.write({ ...liveStep, status: "done" });
-        return commit(applyChanges(ctx.plan, { nights, checkIn: nextCheckIn, live, note }));
+        return commit(
+          applyChanges(ctx.plan, { nights, checkIn: nextCheckIn, live, note, replaceLive: true }),
+        );
       },
     }),
 
     change_origin: tool({
       description:
-        "Change where the traveller departs from (e.g. 'I'm flying from Manchester' or 'leaving from Oxford Circus'). Updates flight origins and any transfer pickup. Uses the existing live Duffel/Hotelbeds options (no new API calls).",
+        "Change where the traveller departs from (e.g. 'I'm flying from Manchester' or 'leaving from Ukraine'). A country is resolved to its main city, then live flights are searched again for that city pair.",
       inputSchema: z.object({
-        origin: z.string().describe("New origin place name, e.g. Manchester"),
+        origin: z.string().describe("New origin place or country, e.g. Manchester or Ukraine"),
         note: z.string().optional(),
       }),
       execute: async ({ origin, note }) => {
         if (!ctx.plan) {
           return { error: "No journey plan exists yet. Call research_journey first." };
         }
-        return commit(applyChanges(ctx.plan, { origin, note }));
+        const originCity = await resolveFlightCity(origin);
+        const party = inventoryParty(ctx.plan);
+        const checkIn = ctx.plan.checkIn ?? ctx.plan.preferences.checkIn ?? defaultCheckIn();
+        const checkOut = ctx.plan.checkOut ?? checkOutFor(checkIn, ctx.plan.nights);
+        const liveStep: JourneyStep = {
+          id: "live-search",
+          label: "Checking live flights",
+          detail: `${originCity} → ${ctx.plan.city}`,
+          status: "active",
+          meta: "live",
+        };
+        ctx.write(liveStep);
+        const flights = await searchFlights({
+          origin: originCity,
+          city: ctx.plan.city,
+          checkIn,
+          checkOut,
+          nights: ctx.plan.nights,
+          adults: party.adults,
+          children: party.children,
+          limit: 16,
+        });
+        ctx.write({ ...liveStep, status: "done" });
+        const live: LiveInventory = {
+          flights: flights.ok ? flights.options : null,
+          stays: null,
+          experiences: null,
+          transports: null,
+          carHire: null,
+          failures: flights.ok ? [] : [flights.message],
+          fetchedAt: new Date().toISOString(),
+        };
+        return commit(applyChanges(ctx.plan, { origin: originCity, live, note }));
+      },
+    }),
+
+    change_party: tool({
+      description:
+        "Change how many people are travelling, for example '2 adults and 1 child' or '2 people and 1 kid'. Refreshes flights, stays, transportation and experiences for the new party size.",
+      inputSchema: z.object({
+        adults: z.number().describe("Number of adults"),
+        children: z.number().optional().describe("Number of children aged 0-17"),
+        note: z.string().optional(),
+      }),
+      execute: async ({ adults, children, note }) => {
+        if (!ctx.plan) {
+          return { error: "No journey plan exists yet. Call research_journey first." };
+        }
+        const nextAdults = Math.max(1, Math.round(adults));
+        const nextChildren = Math.max(0, Math.round(children ?? ctx.plan.preferences.children ?? 0));
+        const checkIn = ctx.plan.checkIn ?? ctx.plan.preferences.checkIn ?? defaultCheckIn();
+        const checkOut = ctx.plan.checkOut ?? checkOutFor(checkIn, ctx.plan.nights);
+        const liveStep: JourneyStep = {
+          id: "live-search",
+          label: "Updating prices for your group",
+          detail: `${nextAdults} adult${nextAdults === 1 ? "" : "s"}${nextChildren ? ` · ${nextChildren} child${nextChildren === 1 ? "" : "ren"}` : ""}`,
+          status: "active",
+          meta: "live",
+        };
+        ctx.write(liveStep);
+        const live = await loadLiveInventory({
+          city: ctx.plan.city,
+          country: ctx.plan.country,
+          checkIn,
+          checkOut,
+          nights: ctx.plan.nights,
+          origin: ctx.plan.origin,
+          budget: ctx.plan.budget,
+          adults: nextAdults,
+          children: nextChildren,
+          allowConnectivity: inventoryParty(ctx.plan).allowConnectivity,
+        });
+        ctx.write({ ...liveStep, status: "done" });
+        return commit(
+          applyChanges(ctx.plan, {
+            live,
+            replaceLive: true,
+            preferences: { adults: nextAdults, children: nextChildren },
+            note,
+          }),
+        );
       },
     }),
 
@@ -1300,7 +1562,7 @@ function createModelTools(ctx: ToolContext) {
           } else if (input.transportMode === "taxi" && has("private")) {
             selections.transport = "private";
           } else {
-            // Airport transfers: cheapest live Hotelbeds transfer, else first.
+            // Transportation: cheapest live car hire, else first.
             selections.transport =
               pickBy((o) => o.category === "transfer") ?? options[0]?.id;
           }
@@ -1324,7 +1586,7 @@ function createModelTools(ctx: ToolContext) {
           const step: JourneyStep = {
             id: "transfer-refresh",
             label: "Updating airport transfers for your pick",
-            detail: "Home ↔ airport + airport ↔ hotel · Hotelbeds",
+            detail: "Airport ↔ hotel · car hire",
             status: "active",
             meta: "live",
           };
@@ -1388,7 +1650,7 @@ export async function runJourneyAgent(
       preferences: { checkIn: normalizeCheckIn(parseCheckIn(userText) ?? defaultCheckIn()) },
     });
 
-  /** Deterministic fallback that still uses live Hotelbeds inventory. */
+  /** Deterministic fallback that still uses live gateway inventory. */
   const runOfflineFallback = async (
     write: (step: JourneyStep) => void,
     writePlan: (plan: JourneyPlan) => void,
@@ -1399,7 +1661,7 @@ export async function runJourneyAgent(
     if (planned.needsLive) {
       const progress: JourneyStep = {
         id: "live-search",
-        label: planned.intent === "new" ? "Checking live flights & Hotelbeds availability" : "Refreshing live flights & Hotelbeds availability",
+        label: planned.intent === "new" ? "Checking live availability" : "Refreshing live availability",
         detail: `${plan.nights} nights in ${plan.city} · ${formatDateRange(planned.checkIn, planned.checkOut)}`,
         status: "active",
         meta: "live",
@@ -1414,6 +1676,7 @@ export async function runJourneyAgent(
         origin: plan.origin,
         homeLocation: homeLocation ?? initialPlan?.preferences.homeLocation,
         budget: plan.budget,
+        ...inventoryParty(plan),
       });
       write({ ...progress, status: "done" });
       if (live) {
@@ -1423,16 +1686,22 @@ export async function runJourneyAgent(
           nights: plan.nights,
           checkIn: planned.checkIn,
           live,
+          replaceLive: true,
           preferences: homeLocation ? { homeLocation } : undefined,
         });
         plan = await reconcileTransfers(plan, homeLocation);
       }
+    } else if (planned.needsBudget) {
+      const live = await refreshForBudget(plan, plan.budget);
+      plan = applyChanges(plan, { live });
+    } else if (!planHasLive(plan)) {
+      plan = await hydrateWithLiveInventory({ plan, homeLocation, write });
     }
     if (planned.needsTransfers && !planned.needsLive) {
       const step: JourneyStep = {
         id: "transfer-refresh",
         label: "Updating airport transfers for your pick",
-        detail: "Home ↔ airport + airport ↔ hotel · Hotelbeds",
+        detail: "Airport ↔ hotel · car hire",
         status: "active",
         meta: "live",
       };
@@ -1496,12 +1765,15 @@ export async function runJourneyAgent(
         const result = streamText({
           model,
           instructions: [
-            "You are Doable's budget-first travel planner.",
+            "You are Doablely's budget-first travel planner.",
             "You help a traveller plan an entire trip within a single total budget covering flights, stay, transportation (home ↔ departure airport + destination airport ↔ hotel transfers, and car hire) and experiences, in that order: Flight, Stay, Transportation, Experience.",
             "Transportation covers only the airport transfers (home ↔ departure airport and destination airport ↔ selected hotel, round trip); experiences never need transport. When the stay or flight changes, the planner re-routes the airport transfers to the new hotel or flight times.",
-            "Flights come from live Duffel availability (test mode) and stays, transportation and experiences come from live Hotelbeds availability (test environment) when available; anything else is illustrative. Never claim a live option is bookable from here — booking confirmation is not enabled yet.",
-            "You have tools: research_journey (new journey or destination change), change_budget, change_nights (also check-in date changes), change_origin, and change_part (flight, transport, stay, experience).",
-            "Always call a tool for any request to plan or change a journey — including budget changes ('change my budget to 600'), nights or dates, origin, transfer pickup locations (e.g. 'taxi from Oxford Circus' or 'transfer from the airport'), car hire ('I want a car hire'), stay features (e.g. 'other stays with a swimming pool'), experience interests (e.g. 'an experience with camels'), or flight preferences (direct, checked bag, cheapest).",
+            "Flights, stays, car hire and experiences come from live availability when it exists; anything else is illustrative. Never claim a live option is bookable from here — booking confirmation is not enabled yet.",
+            "You have tools: research_journey (new journey or destination change), change_budget, change_nights (also check-in date changes), change_origin, change_party, and change_part (flight, transport, stay, experience).",
+            "A message like 'from Poland to UK' means origin Poland and destination UK. Pass those places through; they are resolved to the main cities (Warsaw and London) before search. Do not keep the previous origin when the traveller names a new from-to route.",
+            "When the traveller changes how many people are going, call change_party. Never say the party size cannot be changed.",
+            "Always call a tool for any request to plan or change a journey — including budget changes ('increase my budget to 1200'), nights or dates, origin, transfer pickup locations (e.g. 'taxi from Oxford Circus' or 'transfer from the airport'), car hire ('I want a car hire'), stay features (e.g. 'other stays with a swimming pool'), experience interests (e.g. 'an experience with camels'), or flight preferences (direct, checked bag, cheapest).",
+            "A budget change reloads the stay and transportation lists for that budget. A date or nights change reloads flights, stays, transportation and experiences for the new dates. Do not tell the traveller the old options still apply.",
             "If the traveller asks for 'other stays' or 'something more interesting' without specifics, call change_part with the part and pick a different optionId than the currently selected one from the plan snapshot.",
             "When the traveller picks a specific option from the option cards (messages like 'Change the stay to Chiado boutique'), call change_part with that part and that exact optionId from the plan snapshot — do not change other parts.",
             "Travellers can add several experiences at once if the budget allows. Messages like 'Add the Sunset sail experience' or 'Remove the Sintra day trip' mean add/remove that experience to/from selections.experiences while keeping the others — use change_part with part 'experience' and experienceIds (full list) or experienceAction/optionId.",
@@ -1533,6 +1805,26 @@ export async function runJourneyAgent(
             sendStart: false,
           }),
         );
+
+        // Wait for tools + text to finish, then force live inventory when the
+        // plan is still illustrative (model skipped research_journey).
+        await Promise.resolve(result.text).catch(() => "");
+        if (latestPlan && !planHasLive(latestPlan)) {
+          latestPlan = await hydrateWithLiveInventory({
+            plan: latestPlan,
+            homeLocation,
+            write: ctx.write,
+          });
+          ctx.writePlan(latestPlan);
+        } else if (!latestPlan && intent === "new") {
+          const planned = offlinePlan(userText, initialPlan);
+          latestPlan = await hydrateWithLiveInventory({
+            plan: planned.plan,
+            homeLocation,
+            write: ctx.write,
+          });
+          ctx.writePlan(latestPlan);
+        }
       } catch {
         // Model call failed — fall back to the deterministic planner (with live inventory).
         ctx.write({ id: "thinking", label: thinkingStep.label, status: "done", meta: "0.1s" });

@@ -1,7 +1,7 @@
 import type { JourneyPartKey } from "@/lib/journey-types";
 
 export type ProviderId =
-  | "skyscanner"
+  | "live"
   | "google-flights"
   | "kayak"
   | "uber"
@@ -13,9 +13,7 @@ export type ProviderId =
   | "expedia"
   | "getyourguide"
   | "viator"
-  | "eventbrite"
-  | "hotelbeds"
-  | "duffel";
+  | "eventbrite";
 
 export type Provider = {
   id: ProviderId;
@@ -25,13 +23,9 @@ export type Provider = {
   kind: "plane" | "car" | "stay" | "ticket";
 };
 
-/**
- * Marketplace partners shown on option cards. Most are illustrative comparison
- * sources; `hotelbeds` is a live integration (stays, transfers, car hire and
- * experiences via the Hotelbeds APItude evaluation API).
- */
+/** Marketplace partners shown on option cards. */
 export const PROVIDERS: Record<ProviderId, Provider> = {
-  skyscanner: { id: "skyscanner", name: "Skyscanner", color: "#33454d", mark: "S", kind: "plane" },
+  live: { id: "live", name: "Live", color: "#33454d", mark: "L", kind: "plane" },
   "google-flights": { id: "google-flights", name: "Google Flights", color: "#465a63", mark: "G", kind: "plane" },
   kayak: { id: "kayak", name: "Kayak", color: "#5e747d", mark: "K", kind: "plane" },
   uber: { id: "uber", name: "Uber", color: "#0b161c", mark: "U", kind: "car" },
@@ -44,12 +38,10 @@ export const PROVIDERS: Record<ProviderId, Provider> = {
   getyourguide: { id: "getyourguide", name: "GetYourGuide", color: "#33454d", mark: "G", kind: "ticket" },
   viator: { id: "viator", name: "Viator", color: "#465a63", mark: "V", kind: "ticket" },
   eventbrite: { id: "eventbrite", name: "Eventbrite", color: "#5e747d", mark: "E", kind: "ticket" },
-  hotelbeds: { id: "hotelbeds", name: "Hotelbeds", color: "#0b7e6c", mark: "H", kind: "stay" },
-  duffel: { id: "duffel", name: "Duffel", color: "#0b161c", mark: "D", kind: "plane" },
 };
 
 export const PART_PROVIDERS: Record<JourneyPartKey, ProviderId[]> = {
-  flight: ["skyscanner", "google-flights", "kayak"],
+  flight: ["live", "google-flights", "kayak"],
   transport: ["uber", "bolt", "freenow"],
   stay: ["booking", "airbnb", "hotels", "expedia"],
   experience: ["getyourguide", "viator", "eventbrite"],

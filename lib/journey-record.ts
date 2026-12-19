@@ -40,5 +40,11 @@ export function journeyRecordToSummary(record: JourneyRecordLike): JourneySummar
 }
 
 export function sortJourneys(journeys: JourneySummary[]): JourneySummary[] {
-  return [...journeys].sort((a, b) => (b.updated ?? "").localeCompare(a.updated ?? ""));
+  return [...journeys].sort((a, b) => {
+    // In-progress plans stay pinned so leaving mid-generation never hides them.
+    const aWorking = a.status === "planning" ? 1 : 0;
+    const bWorking = b.status === "planning" ? 1 : 0;
+    if (aWorking !== bWorking) return bWorking - aWorking;
+    return (b.updated ?? "").localeCompare(a.updated ?? "");
+  });
 }

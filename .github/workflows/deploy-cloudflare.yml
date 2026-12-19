@@ -32,6 +32,7 @@ jobs:
           POCKETBASE_URL: ${{ vars.POCKETBASE_URL || 'http://pocketbases-pocketbase-decb2d-82-165-57-3.sslip.io' }}
           NEXT_PUBLIC_POCKETBASE_URL: ${{ vars.NEXT_PUBLIC_POCKETBASE_URL || 'http://pocketbases-pocketbase-decb2d-82-165-57-3.sslip.io' }}
           FIREWORKS_MODEL: ${{ vars.FIREWORKS_MODEL || 'accounts/fireworks/models/deepseek-v4p1-flash' }}
+          INVENTORY_URL: ${{ vars.INVENTORY_URL || 'https://fireworks.82.165.57.3.sslip.io' }}
 
       - name: Deploy to Cloudflare
         run: npx opennextjs-cloudflare deploy
@@ -41,3 +42,4 @@ jobs:
           POCKETBASE_URL: ${{ vars.POCKETBASE_URL || 'http://pocketbases-pocketbase-decb2d-82-165-57-3.sslip.io' }}
           NEXT_PUBLIC_POCKETBASE_URL: ${{ vars.NEXT_PUBLIC_POCKETBASE_URL || 'http://pocketbases-pocketbase-decb2d-82-165-57-3.sslip.io' }}
           FIREWORKS_MODEL: ${{ vars.FIREWORKS_MODEL || 'accounts/fireworks/models/deepseek-v4p1-flash' }}
+          INVENTORY_URL: ${{ vars.INVENTORY_URL || 'https://fireworks.82.165.57.3.sslip.io' }}

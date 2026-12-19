@@ -24,9 +24,7 @@ import type {
   JourneyPlan,
 } from "@/lib/journey-types";
 import { experienceIdsOf, roomOf } from "@/lib/journey-engine";
-import { providerById } from "@/lib/providers";
-import { ProviderMark } from "@/components/dashboard/provider-mark";
-import { formatOriginalAmount } from "@/lib/hotelbeds/currency";
+import { formatOriginalAmount } from "@/lib/inventory/currency";
 import { RollingNumber } from "@/components/dashboard/rolling-number";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -38,7 +36,7 @@ import { PhotoGallery } from "@/components/dashboard/photo-gallery";
 import { cn } from "@/lib/utils";
 
 /**
- * Fallback notices (e.g. "Hotelbeds daily quota reached…") are hidden for now
+ * Fallback notices are hidden for now
  * during the demo — flip to true to show them again on the option board.
  */
 const SHOW_LIVE_NOTES = false;
@@ -53,16 +51,11 @@ const PART_ICONS: Record<JourneyPartKey, typeof Plane> = {
 /** Small honest label showing where an option's price came from. */
 function SourceBadge({ option }: { option: JourneyOption }) {
   if (option.source === "live") {
-    const providerLabel =
-      option.provider === "duffel"
-        ? "Duffel"
-        : option.provider === "hotelbeds"
-          ? "Hotelbeds"
-          : "live";
+    const label = "Live";
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-ink-100 px-2 py-0.5 text-[9px] font-semibold tracking-[0.06em] whitespace-nowrap text-ink-800 uppercase">
         <span aria-hidden="true" className="size-1.5 rounded-full bg-ink-800" />
-        Live · {providerLabel}
+        {label}
       </span>
     );
   }
@@ -361,8 +354,8 @@ function OptionDetails({
                 Highlights
               </p>
               <ul className="mt-1.5 space-y-1">
-                {option.highlights.map((item) => (
-                  <li key={item} className="flex items-start gap-1.5 text-[12px] leading-snug text-ink-2">
+                {option.highlights.map((item, index) => (
+                  <li key={`highlight-${index}-${item}`} className="flex items-start gap-1.5 text-[12px] leading-snug text-ink-2">
                     <Sparkles aria-hidden="true" className="mt-0.5 size-3 shrink-0 text-lagoon" />
                     {item}
                   </li>
@@ -396,8 +389,8 @@ function OptionDetails({
                     Included
                   </p>
                   <ul className="mt-1 space-y-0.5">
-                    {option.included.map((item) => (
-                      <li key={item} className="flex items-start gap-1 text-[11.5px] leading-snug text-ink-2">
+                    {option.included.map((item, index) => (
+                      <li key={`in-${index}-${item}`} className="flex items-start gap-1 text-[11.5px] leading-snug text-ink-2">
                         <Check aria-hidden="true" className="mt-0.5 size-3 shrink-0 text-ink-700" />
                         {item}
                       </li>
@@ -411,8 +404,8 @@ function OptionDetails({
                     Not included
                   </p>
                   <ul className="mt-1 space-y-0.5">
-                    {option.excluded.map((item) => (
-                      <li key={item} className="flex items-start gap-1 text-[11.5px] leading-snug text-ink-3">
+                    {option.excluded.map((item, index) => (
+                      <li key={`out-${index}-${item}`} className="flex items-start gap-1 text-[11.5px] leading-snug text-ink-3">
                         <X aria-hidden="true" className="mt-0.5 size-3 shrink-0 text-ink-4" />
                         {item}
                       </li>
@@ -500,6 +493,7 @@ export function TripOptionsBoard({
 }) {
   const active = plan.parts.find((p) => p.key === activePart) ?? plan.parts[0];
   const [transportFilter, setTransportFilter] = useState<"all" | "transfer" | "car-hire">("all");
+  const [sortBy, setSortBy] = useState<"price" | "rating">("price");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showOverBudget, setShowOverBudget] = useState(false);
   if (!active) return null;
@@ -557,163 +551,206 @@ export function TripOptionsBoard({
   // folded away behind a toggle instead of sitting there locked.
   const affordable = filteredOptions.filter((o) => isSelectedOption(o) || fitsOption(o));
   const overBudget = filteredOptions.filter((o) => !isSelectedOption(o) && !fitsOption(o));
-  const visibleOptions = showOverBudget ? [...affordable, ...overBudget] : affordable;
+  const rank = (option: JourneyOption) => {
+    if (sortBy === "rating") {
+      const blob = [...(option.meta ?? []), option.detail ?? ""].join(" ");
+      const match = blob.match(/(\d+(?:\.\d+)?)\s*(?:\/\s*5|★)/);
+      return match ? -Number(match[1]) : 0;
+    }
+    return option.price;
+  };
+  const sortedAffordable = [...affordable].sort((a, b) => rank(a) - rank(b));
+  const visibleOptions = showOverBudget ? [...sortedAffordable, ...overBudget] : sortedAffordable;
 
   return (
-    <div className="card-shadow overflow-hidden rounded-3xl border border-line bg-white">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-3.5">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-clay text-lagoon-deep">
-            <Sparkles aria-hidden="true" className="size-4" />
-          </span>
-          <span className="min-w-0">
-            <span className="block font-display text-[15px] font-semibold text-ink">
-              Your trip options
+    <div className="card-shadow rounded-3xl border border-line bg-white">
+      {/* Sticky controls: budget, part tabs, and sort stay reachable while scrolling options */}
+      <div className="sticky top-0 z-20 rounded-t-3xl border-b border-line bg-white/95 shadow-[0_10px_28px_-18px_rgb(30_22_17/0.45)] backdrop-blur-md">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-3.5">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-clay text-lagoon-deep">
+              <Sparkles aria-hidden="true" className="size-4" />
             </span>
-            <span className="block text-xs text-ink-3">
-              Only options that fit your budget are shown — the total updates live
+            <span className="min-w-0">
+              <span className="block font-display text-[15px] font-semibold text-ink">
+                Your trip options
+              </span>
+              <span className="block text-xs text-ink-3">
+                Only options that fit your budget are shown — the total updates live
+              </span>
             </span>
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="rounded-full bg-ink px-3 py-1.5 font-price text-xs font-semibold text-white tabular-nums">
-            <RollingNumber value={plan.total} />
-            <span className="font-sans font-normal text-on-dark-subtle"> of {money(plan.budget)}</span>
-          </span>
-          <span
-            className={cn(
-              "rounded-full px-3 py-1.5 text-xs font-semibold tabular-nums",
-              left >= 0 ? "bg-ink-100 text-ink-800" : "bg-clay text-lagoon-deep",
-            )}
-          >
-            {left >= 0 ? `${money(left)} left` : `${money(Math.abs(left))} over`}
-          </span>
-        </div>
-      </div>
-
-      {/* Step tabs */}
-      <div className="grid grid-cols-2 gap-2 border-t border-line bg-cream/50 p-2.5 sm:grid-cols-4">
-        {plan.parts.map((part, index) => {
-          const Icon = PART_ICONS[part.key];
-          const isExp = part.key === "experience";
-          const selected = part.options.find((o) => o.id === plan.selections[part.key]);
-          const expCount = isExp ? selectedExperienceIds.length : 0;
-          const expNames = isExp
-            ? selectedExperienceIds
-                .map((id) => part.options.find((o) => o.id === id)?.name)
-                .filter(Boolean)
-            : [];
-          const title = isExp
-            ? expNames.length > 1
-              ? `${expNames[0]} +${expNames.length - 1} more`
-              : (expNames[0] ?? selected?.name ?? "Choose an option")
-            : (selected?.name ?? "Choose an option");
-          const isActive = part.key === active.key;
-          const isUpdating = busy && pendingPick?.part === part.key;
-          return (
-            <button
-              key={part.key}
-              type="button"
-              onClick={() => {
-                onActivePart(part.key);
-                setExpandedId(null);
-                setShowOverBudget(false);
-              }}
-              aria-pressed={isActive}
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full bg-ink px-3 py-1.5 font-price text-xs font-semibold text-white tabular-nums">
+              <RollingNumber value={plan.total} />
+              <span className="font-sans font-normal text-on-dark-subtle"> of {money(plan.budget)}</span>
+            </span>
+            <span
               className={cn(
-                "focus-ring rounded-2xl border px-3 py-2.5 text-left transition-all",
-                isActive
-                  ? "border-lagoon/50 bg-white shadow-[0_8px_20px_-14px_rgb(180_71_31/0.55)]"
-                  : "border-transparent bg-transparent hover:border-line hover:bg-white/70",
+                "rounded-full px-3 py-1.5 text-xs font-semibold tabular-nums",
+                left >= 0 ? "bg-ink-100 text-ink-800" : "bg-clay text-lagoon-deep",
               )}
             >
-              <span className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.1em] text-ink-3 uppercase">
-                  <span className="font-price text-[10px] font-semibold text-ink-4 tabular-nums">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <Icon aria-hidden="true" className="size-3" />
-                  {part.label}
-                </span>
-                {isUpdating ? (
-                  <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin text-lagoon" />
-                ) : (
-                  <span
-                    className={cn(
-                      "grid size-4 place-items-center rounded-full",
-                      isActive ? "bg-lagoon text-white" : "bg-ink-100 text-ink-800",
-                    )}
-                  >
-                    {isExp && expCount > 1 ? (
-                      <span className="font-mono text-[8px] leading-none font-bold">{expCount}</span>
-                    ) : (
-                      <Check aria-hidden="true" className="size-2.5" />
-                    )}
-                  </span>
+              {left >= 0 ? `${money(left)} left` : `${money(Math.abs(left))} over`}
+            </span>
+          </div>
+        </div>
+
+        {/* Step tabs */}
+        <div className="grid grid-cols-2 gap-2 border-t border-line bg-cream/50 p-2.5 sm:grid-cols-4">
+          {plan.parts.map((part, index) => {
+            const Icon = PART_ICONS[part.key];
+            const isExp = part.key === "experience";
+            const selected = part.options.find((o) => o.id === plan.selections[part.key]);
+            const expCount = isExp ? selectedExperienceIds.length : 0;
+            const expNames = isExp
+              ? selectedExperienceIds
+                  .map((id) => part.options.find((o) => o.id === id)?.name)
+                  .filter(Boolean)
+              : [];
+            const title = isExp
+              ? expNames.length > 1
+                ? `${expNames[0]} +${expNames.length - 1} more`
+                : (expNames[0] ?? selected?.name ?? "Choose an option")
+              : (selected?.name ?? "Choose an option");
+            const isActive = part.key === active.key;
+            const isUpdating = busy && pendingPick?.part === part.key;
+            return (
+              <button
+                key={part.key}
+                type="button"
+                onClick={() => {
+                  onActivePart(part.key);
+                  setExpandedId(null);
+                  setShowOverBudget(false);
+                }}
+                aria-pressed={isActive}
+                className={cn(
+                  "focus-ring rounded-2xl border px-3 py-2.5 text-left transition-all",
+                  isActive
+                    ? "border-lagoon/50 bg-white shadow-[0_8px_20px_-14px_rgb(180_71_31/0.55)]"
+                    : "border-transparent bg-transparent hover:border-line hover:bg-white/70",
                 )}
-              </span>
-              <span className="mt-1.5 block truncate text-[13px] font-semibold text-ink">{title}</span>
-              <span className="mt-1 flex items-center justify-between text-[11px] text-ink-3">
-                <span className="font-price font-semibold text-ink-2 tabular-nums">
-                  {money(spentOnPart(plan, part.key))}
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.1em] text-ink-3 uppercase">
+                    <span className="font-price text-[10px] font-semibold text-ink-4 tabular-nums">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <Icon aria-hidden="true" className="size-3" />
+                    {part.label}
+                  </span>
+                  {isUpdating ? (
+                    <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin text-lagoon" />
+                  ) : (
+                    <span
+                      className={cn(
+                        "grid size-4 place-items-center rounded-full",
+                        isActive ? "bg-lagoon text-white" : "bg-ink-100 text-ink-800",
+                      )}
+                    >
+                      {isExp && expCount > 1 ? (
+                        <span className="font-mono text-[8px] leading-none font-bold">{expCount}</span>
+                      ) : (
+                        <Check aria-hidden="true" className="size-2.5" />
+                      )}
+                    </span>
+                  )}
                 </span>
-                {isActive && (
-                  <span className="text-[10px] font-semibold text-lagoon-deep">Viewing</span>
+                <span className="mt-1.5 block truncate text-[13px] font-semibold text-ink">{title}</span>
+                <span className="mt-1 flex items-center justify-between text-[11px] text-ink-3">
+                  <span className="font-price font-semibold text-ink-2 tabular-nums">
+                    {money(spentOnPart(plan, part.key))}
+                  </span>
+                  {isActive && (
+                    <span className="text-[10px] font-semibold text-lagoon-deep">Viewing</span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Multi-select hint for experiences */}
+        {isExperienceTab && (
+          <div className="flex items-center justify-between gap-2 border-t border-line bg-ink-100/70 px-5 py-2.5">
+            <span className="text-[11.5px] font-medium text-ink-800">
+              {selectedExperienceIds.length > 1
+                ? `${selectedExperienceIds.length} experiences selected · tap one to remove it`
+                : "You can pick more than one experience if your budget allows"}
+            </span>
+            <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 font-price text-[10px] font-semibold text-ink-3 tabular-nums">
+              {money(activeSpent)} of {money(plan.budget)} budget
+            </span>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2.5">
+          <span className="text-[11.5px] text-ink-3">
+            {visibleOptions.length} {active.label.toLowerCase()}
+            {visibleOptions.length === 1 ? "" : "s"} · sorted by {sortBy}
+            {left > 0 ? ` · ${money(left)} still open` : ""}
+          </span>
+          <div className="flex items-center gap-1.5">
+            {(
+              [
+                { id: "price", label: "Price" },
+                { id: "rating", label: "Rating" },
+              ] as const
+            ).map((choice) => (
+              <button
+                key={choice.id}
+                type="button"
+                onClick={() => setSortBy(choice.id)}
+                aria-pressed={sortBy === choice.id}
+                className={cn(
+                  "focus-ring rounded-full border px-3 py-1 text-[11.5px] font-semibold",
+                  sortBy === choice.id
+                    ? "border-ink bg-ink text-white"
+                    : "border-line bg-white text-ink-2 hover:border-ink/30",
                 )}
-              </span>
-            </button>
-          );
-        })}
+              >
+                {choice.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Transportation sub-filter: transfers vs car hire */}
+        {isTransportTab && hasTransferLegs && hasCarHire && (
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-line px-4 py-2.5">
+            <span className="mr-1 text-[10px] font-semibold tracking-[0.1em] text-ink-3 uppercase">
+              Show
+            </span>
+            {(
+              [
+                { id: "all", label: "All transportation", icon: Bus },
+                { id: "transfer", label: "Airport transfers", icon: Bus },
+                { id: "car-hire", label: "Car hire", icon: CarFront },
+              ] as const
+            ).map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTransportFilter(id)}
+                aria-pressed={transportFilter === id}
+                className={cn(
+                  "focus-ring inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11.5px] font-semibold transition-colors",
+                  transportFilter === id
+                    ? "border-ink bg-ink text-white"
+                    : "border-line bg-white text-ink-3 hover:border-lagoon/40 hover:text-lagoon-deep",
+                )}
+              >
+                <Icon aria-hidden="true" className="size-3" />
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Multi-select hint for experiences */}
-      {isExperienceTab && (
-        <div className="flex items-center justify-between gap-2 border-t border-line bg-ink-100/70 px-5 py-2.5">
-          <span className="text-[11.5px] font-medium text-ink-800">
-            {selectedExperienceIds.length > 1
-              ? `${selectedExperienceIds.length} experiences selected · tap one to remove it`
-              : "You can pick more than one experience if your budget allows"}
-          </span>
-          <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 font-price text-[10px] font-semibold text-ink-3 tabular-nums">
-            {money(activeSpent)} of {money(plan.budget)} budget
-          </span>
-        </div>
-      )}
-
-      {/* Transportation sub-filter: transfers vs car hire */}
-      {isTransportTab && hasTransferLegs && hasCarHire && (
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-line px-4 py-2.5">
-          <span className="mr-1 text-[10px] font-semibold tracking-[0.1em] text-ink-3 uppercase">
-            Show
-          </span>
-          {(
-            [
-              { id: "all", label: "All transportation", icon: Bus },
-              { id: "transfer", label: "Airport transfers", icon: Bus },
-              { id: "car-hire", label: "Car hire", icon: CarFront },
-            ] as const
-          ).map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTransportFilter(id)}
-              aria-pressed={transportFilter === id}
-              className={cn(
-                "focus-ring inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11.5px] font-semibold transition-colors",
-                transportFilter === id
-                  ? "border-ink bg-ink text-white"
-                  : "border-line bg-white text-ink-3 hover:border-lagoon/40 hover:text-lagoon-deep",
-              )}
-            >
-              <Icon aria-hidden="true" className="size-3" />
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Fallback notice when Hotelbeds inventory is unavailable for a part */}
+      {/* Fallback notice when live inventory is unavailable for a part */}
       {liveNotes.length > 0 && (
         <div className="border-t border-line bg-clay/50 px-5 py-2.5">
           <ul className="space-y-0.5">
@@ -727,14 +764,13 @@ export function TripOptionsBoard({
       )}
 
       {/* Option cards for the active step — horizontal, one per row for room to breathe */}
-      <div className="space-y-3 border-t border-line bg-cream/20 p-4">
+      <div className="space-y-3 rounded-b-3xl border-t border-line bg-cream/20 p-4">
         {visibleOptions.map((option) => {
           const isSelected = isSelectedOption(option);
           const totalIfPicked = otherSpendFor(option.id) + option.price;
           const fits = totalIfPicked <= plan.budget;
           const onlyExperience = isExperienceTab && isSelected && selectedExperienceIds.length <= 1;
           const disabled = busy || (!fits && !isSelected) || onlyExperience;
-          const provider = option.provider ? providerById(option.provider) : null;
           const meta = option.meta ?? [];
           const isPending =
             busy && pendingPick?.part === active.key && pendingPick.optionId === option.id;
@@ -825,12 +861,6 @@ export function TripOptionsBoard({
                       )}
                     </span>
                   )}
-                  {provider && (
-                    <span className="pointer-events-none absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 shadow-sm">
-                      <ProviderMark provider={provider} size="xs" />
-                      <span className="text-[10px] font-semibold text-ink-2">{provider.name}</span>
-                    </span>
-                  )}
                   {active.key === "stay" && (option.images?.length ?? 0) > 1 && (
                     <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
                       {option.images!.length} photos
@@ -868,6 +898,16 @@ export function TripOptionsBoard({
                       {!(active.key === "flight" && hasFlightLegs) && (
                         <p className="mt-0.5 inline-flex flex-wrap items-center gap-1 text-xs leading-snug text-ink-3">
                           {option.detail}
+                        </p>
+                      )}
+                      {active.key === "stay" && (
+                        <p className="mt-1 text-[11.5px] font-medium text-ink-2">
+                          {Math.max(1, plan.preferences.adults ?? 2)} adult
+                          {(plan.preferences.adults ?? 2) === 1 ? "" : "s"}
+                          {(plan.preferences.children ?? 0) > 0
+                            ? ` · ${plan.preferences.children} child${plan.preferences.children === 1 ? "" : "ren"}`
+                            : ""}
+                          {` · ${plan.nights} night${plan.nights === 1 ? "" : "s"}`}
                         </p>
                       )}
                       {active.key === "stay" && (option.address || option.location) && (
@@ -931,17 +971,17 @@ export function TripOptionsBoard({
                       {(hasFlightLegs
                         ? meta.filter((item) => !/^(Out|Return|One way)\b/i.test(item))
                         : meta
-                      ).map((item) => (
+                      ).map((item, index) => (
                         <span
-                          key={item}
+                          key={`meta-${index}-${item}`}
                           className="rounded-md bg-cream px-2 py-0.5 text-[10.5px] font-medium text-ink-3"
                         >
                           {item}
                         </span>
                       ))}
-                      {option.features?.slice(0, 4).map((feature) => (
+                      {option.features?.slice(0, 4).map((feature, index) => (
                         <span
-                          key={feature}
+                          key={`feature-${index}-${feature}`}
                           className="inline-flex items-center gap-1 rounded-full bg-ink-100 px-2 py-0.5 text-[10.5px] font-semibold text-ink-800"
                         >
                           <Sparkles aria-hidden="true" className="size-2.5" />

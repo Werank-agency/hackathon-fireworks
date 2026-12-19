@@ -103,7 +103,7 @@
 }
 
 /*
- * Doable — "Deep Lagoon" brand system.
+ * Doablely — "Deep Lagoon" brand system.
  * Strictly two hues, shades only:
  *   INK      cool slate-petrol neutral (text, surfaces, lines, dark panels)
  *   LAGOON   fresh teal accent (action, selection, emphasis, over-budget)
@@ -319,6 +319,72 @@
   animation-iteration-count: infinite;
 }
 
+/* Header CTA — breathing halo, drifting gradient and a periodic sheen sweep */
+@keyframes nav-cta-halo {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.06);
+  }
+}
+
+.nav-cta-halo {
+  opacity: 0.75;
+  background: radial-gradient(
+    70% 130% at 50% 50%,
+    rgb(47 199 168 / 0.6) 0%,
+    rgb(14 156 132 / 0.34) 52%,
+    transparent 78%
+  );
+  filter: blur(7px);
+  will-change: transform, opacity;
+  animation: nav-cta-halo 2.8s ease-in-out infinite;
+}
+
+@keyframes nav-cta-drift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.nav-cta-surface {
+  background-color: var(--lagoon-600);
+  background-image: linear-gradient(
+    115deg,
+    var(--lagoon-700) 0%,
+    var(--lagoon-600) 34%,
+    var(--lagoon-500) 58%,
+    var(--lagoon-600) 100%
+  );
+  background-size: 220% 100%;
+  animation: nav-cta-drift 5s ease-in-out infinite;
+}
+
+@keyframes nav-cta-sheen {
+  0%,
+  46% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(430%) skewX(-20deg);
+  }
+}
+
+.nav-cta-sheen {
+  transform: translateX(-140%) skewX(-20deg);
+  will-change: transform;
+  animation: nav-cta-sheen 3.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation-delay: 0.6s;
+}
+
 @keyframes modal-in {
   from {
     opacity: 0;
@@ -332,6 +398,28 @@
 
 .modal-in {
   animation: modal-in 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes journey-working-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgb(11 126 108 / 0.28),
+      0 0 0 4px rgb(11 126 108 / 0.08),
+      0 0 16px rgb(14 156 132 / 0.22);
+    background-color: rgb(210 245 236 / 0.55);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgb(11 126 108 / 0.5),
+      0 0 0 6px rgb(11 126 108 / 0.12),
+      0 0 22px rgb(14 156 132 / 0.38);
+    background-color: rgb(210 245 236 / 0.85);
+  }
+}
+
+.journey-working {
+  animation: journey-working-glow 1.8s ease-in-out infinite;
 }
 
 @keyframes step-in {
@@ -480,18 +568,18 @@
 }
 
 /* Leaflet map pin (custom divIcon) — no default box, pointer feedback */
-.doable-map-pin {
+.doablely-map-pin {
   background: transparent;
   border: 0;
 }
-.leaflet-marker-icon.doable-map-pin {
+.leaflet-marker-icon.doablely-map-pin {
   cursor: grab;
   transition: filter 0.15s ease;
 }
-.leaflet-marker-icon.doable-map-pin:hover {
+.leaflet-marker-icon.doablely-map-pin:hover {
   filter: drop-shadow(0 2px 4px rgb(11 22 28 / 0.35));
 }
-.leaflet-dragging .leaflet-marker-icon.doable-map-pin {
+.leaflet-dragging .leaflet-marker-icon.doablely-map-pin {
   cursor: grabbing;
 }
 .leaflet-container {
@@ -499,12 +587,75 @@
   background: #e8eef0;
 }
 /* Subtle warm tint so the free OSM tiles sit nicely in the cream/clay palette */
-.doable-map .leaflet-tile-pane {
+.doablely-map .leaflet-tile-pane {
   filter: sepia(0.1) saturate(0.94) brightness(1.02) contrast(0.97);
 }
 .leaflet-container:focus-visible {
   outline: 2px solid var(--lagoon-600);
   outline-offset: -2px;
+}
+
+.pay-field {
+  animation: pay-field-in 0.35s ease-out;
+}
+
+@keyframes pay-field-in {
+  from {
+    box-shadow: 0 0 0 0 rgb(11 126 108 / 0);
+  }
+  to {
+    box-shadow: 0 0 0 3px rgb(11 126 108 / 0.08);
+  }
+}
+
+.pay-processing {
+  animation: pay-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pay-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgb(11 126 108 / 0.2);
+  }
+  50% {
+    transform: scale(1.04);
+    box-shadow: 0 0 0 10px rgb(11 126 108 / 0);
+  }
+}
+
+.pay-progress {
+  width: 100%;
+  transform-origin: left center;
+  animation: pay-progress 2.4s ease-in-out forwards;
+}
+
+@keyframes pay-progress {
+  from {
+    transform: scaleX(0.08);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.confirm-check {
+  animation: confirm-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes confirm-pop {
+  from {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.ticket-card {
+  animation: step-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {

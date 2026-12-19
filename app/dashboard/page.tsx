@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import type { RecordModel } from "pocketbase";
 import { getAuthToken, requireUser } from "@/lib/auth";
+import { loadBookings } from "@/lib/booking-store";
 import { loadJourneys } from "@/lib/journey-store";
 import { ChatWorkspace } from "@/components/dashboard/chat-workspace";
 
 export const metadata: Metadata = {
-  title: "Your journeys — Doable",
+  title: "Your journeys — Doablely",
 };
 
 // This route always reads the auth cookie; skip prerender validation.
@@ -34,9 +35,18 @@ export default function DashboardPage() {
 async function DashboardContent() {
   const user = await requireUser();
   const token = await getAuthToken();
-  const journeys = await loadJourneys(token, user.id);
+  const [journeys, bookings] = await Promise.all([
+    loadJourneys(token, user.id),
+    loadBookings(token, user.id),
+  ]);
 
-  return <ChatWorkspace user={toDashboardUser(user)} initialJourneys={journeys} />;
+  return (
+    <ChatWorkspace
+      user={toDashboardUser(user)}
+      initialJourneys={journeys}
+      initialBookings={bookings}
+    />
+  );
 }
 
 function DashboardFallback() {

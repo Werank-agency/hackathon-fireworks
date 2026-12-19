@@ -60,7 +60,7 @@ export function JourneyPlanPanel({
   busy: boolean;
   /** Part currently being recalculated (highlighted with a spinner). */
   updatingPart?: JourneyPartKey | null;
-  /** Human-readable current step, e.g. "Checking live Hotelbeds availability". */
+  /** Human-readable current step, e.g. "Checking live availability". */
   statusText?: string | null;
 }) {
   const [openPart, setOpenPart] = useState<JourneyPartKey | null>(null);
@@ -349,9 +349,9 @@ export function JourneyPlanPanel({
                           </span>
                           {option.features?.length ? (
                             <span className="mt-1 flex flex-wrap gap-1">
-                              {option.features.slice(0, 3).map((feature) => (
+                              {option.features.slice(0, 3).map((feature, index) => (
                                 <span
-                                  key={feature}
+                                  key={`${option.id}-feature-${index}`}
                                   className={cn(
                                     "rounded-full px-1.5 py-0.5 text-[9px] font-semibold tracking-wide uppercase",
                                     isSelected
@@ -407,7 +407,7 @@ export function JourneyPlanPanel({
             .filter(Boolean)
             .join(", ") || "No parts"}
           {plan.live.flights || plan.live.stays || plan.live.transportation || plan.live.carHire || plan.live.experiences
-            ? " are live availability (Duffel flights · Hotelbeds stays, transportation and experiences, test environment), converted to USD at demo rates. "
+            ? " are live availability, converted to USD at demo rates. "
             : " are illustrative. "}
           Anything else is illustrative. Ask in the chat to change your budget,
           dates or picks — the plan updates live.

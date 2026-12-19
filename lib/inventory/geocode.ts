@@ -1,6 +1,6 @@
 import "server-only";
 
-import { cacheGet, cacheSet } from "@/lib/hotelbeds/cache";
+import { cacheGet, cacheSet } from "@/lib/inventory/cache";
 import type { LatLng } from "@/lib/city-coords";
 
 type NominatimResult = {
@@ -11,7 +11,7 @@ type NominatimResult = {
 };
 
 const GEOCODE_TTL_MS = 24 * 60 * 60 * 1000;
-const GEOCODE_USER_AGENT = "doable-travel-demo/1.0 (demo@doable.app)";
+const GEOCODE_USER_AGENT = "doablely-travel-demo/1.0 (demo@doablely.com)";
 
 /**
  * Geocodes a city name via OpenStreetMap Nominatim (free, no key). Results are

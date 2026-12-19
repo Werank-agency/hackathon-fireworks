@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 /**
- * Doable brand mark — a rounded "trip tile" with a folded route and a check
+ * Doablely brand mark — a rounded "trip tile" with a folded route and a check
  * flag: a journey that fits. Drawn in the two-hue Deep Lagoon system
  * (ink + teal), so it reads clearly on both light and dark surfaces.
  */
@@ -44,7 +44,7 @@ export function BrandLogo({ className = "" }: { className?: string }) {
     >
       <BrandMark className="size-7 shrink-0 text-ink-950" />
       <span className="leading-none">
-        doable<span className="text-lagoon-600">.</span>
+        doablely<span className="text-lagoon-600">.</span>
       </span>
     </Link>
   );

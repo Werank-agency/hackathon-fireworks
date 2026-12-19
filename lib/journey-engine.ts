@@ -217,6 +217,557 @@ const DESTINATIONS: CityInfo[] = [
     experienceNames: ["Bagel & pizza crawl", "Storm King day trip", "Brooklyn Bridge sunset walk"],
     experienceDetails: ["2.5h · five stops", "Full day · bus + sculpture park", "2h · skyline views"],
   },
+  // ── Expanded catalog ────────────────────────────────────────────────────
+  {
+    country: "Croatia",
+    city: "Dubrovnik",
+    blurb: "City walls, marble lanes and Adriatic kayak trips.",
+    flightHours: 2.9,
+    stayNames: ["Old Town room", "Ploče flat", "Lapad hotel"],
+    stayAreas: ["Old Town", "Ploče", "Lapad"],
+    experienceNames: ["Seafood & wine crawl", "Elaphiti islands boat day", "City walls sunset walk"],
+    experienceDetails: ["2.5h · five stops", "Full day · boat + swim", "1.5h · ramparts"],
+  },
+  {
+    country: "France",
+    city: "Lyon",
+    blurb: "Bouchon bistros, silk-weaver lanes and Rhône riverbanks.",
+    flightHours: 1.6,
+    stayNames: ["Croix-Rousse room", "Vieux Lyon studio", "Bellecour hotel"],
+    stayAreas: ["Croix-Rousse", "Vieux Lyon", "Bellecour"],
+    experienceNames: ["Bouchon food crawl", "Beaujolais wine day trip", "Fourvière sunset walk"],
+    experienceDetails: ["2.5h · five bistros", "Half day · vineyard drive", "1.5h · hilltop basilica"],
+  },
+  {
+    country: "France",
+    city: "Marseille",
+    blurb: "Vieux-Port mornings, Calanques swims and bouillabaisse.",
+    flightHours: 1.9,
+    stayNames: ["Le Panier room", "Cours Julien flat", "Vieux-Port hotel"],
+    stayAreas: ["Le Panier", "Cours Julien", "Vieux-Port"],
+    experienceNames: ["Pastis & seafood crawl", "Calanques boat day", "Notre-Dame de la Garde sunset"],
+    experienceDetails: ["2.5h · five stops", "Half day · boat + swim", "1.5h · panoramic basilica"],
+  },
+  {
+    country: "France",
+    city: "Nice",
+    blurb: "Promenade walks, old-town markets and Riviera swims.",
+    flightHours: 2,
+    stayNames: ["Vieux Nice room", "Port studio", "Promenade hotel"],
+    stayAreas: ["Vieux Nice", "Port", "Promenade"],
+    experienceNames: ["Niçoise market tasting", "Èze & Monaco day trip", "Colline du Château sunset"],
+    experienceDetails: ["2h · six tastings", "Half day · coastal train", "1.5h · hilltop park"],
+  },
+  {
+    country: "Germany",
+    city: "Munich",
+    blurb: "Beer halls, surfers on the Eisbach and Alpine day trips.",
+    flightHours: 1.9,
+    stayNames: ["Glockenbach room", "Schwabing flat", "Altstadt hotel"],
+    stayAreas: ["Glockenbach", "Schwabing", "Altstadt"],
+    experienceNames: ["Beer hall & pretzel crawl", "Neuschwanstein day trip", "Isar river sunset ride"],
+    experienceDetails: ["2.5h · four halls", "Full day · train + castle", "2h · riverside cycle"],
+  },
+  {
+    country: "Germany",
+    city: "Hamburg",
+    blurb: "Harbour ferries, Speicherstadt brick and fish rolls.",
+    flightHours: 1.6,
+    stayNames: ["Sternschanze room", "HafenCity flat", "Speicherstadt hotel"],
+    stayAreas: ["Sternschanze", "HafenCity", "Speicherstadt"],
+    experienceNames: ["Harbour street food crawl", "Elbphilharmonie plaza visit", "Alster lake sunset paddle"],
+    experienceDetails: ["2.5h · five stops", "1.5h · skyline views", "2h · SUP rental"],
+  },
+  {
+    country: "Greece",
+    city: "Santorini",
+    blurb: "Whitewashed villages, caldera views and volcanic beaches.",
+    flightHours: 3.9,
+    stayNames: ["Fira cave room", "Imerovigli suite", "Oia windmill hotel"],
+    stayAreas: ["Fira", "Imerovigli", "Oia"],
+    experienceNames: ["Caldera wine tasting", "Catamaran volcano cruise", "Oia sunset walk"],
+    experienceDetails: ["2h · three wineries", "Half day · swim + hot springs", "1.5h · cliffside paths"],
+  },
+  {
+    country: "Indonesia",
+    city: "Jakarta",
+    blurb: "Street satay, glitzy malls and old Batavia lanes.",
+    flightHours: 15,
+    stayNames: ["Menteng room", "Kemang guesthouse", "SCBD hotel"],
+    stayAreas: ["Menteng", "Kemang", "SCBD"],
+    experienceNames: ["Street satay crawl", "Thousand Islands day trip", "Kota Tua sunset walk"],
+    experienceDetails: ["2.5h · five stalls", "Full day · speedboat", "1.5h · colonial square"],
+  },
+  {
+    country: "Italy",
+    city: "Venice",
+    blurb: "Canal alleys, cicchetti bars and lagoon islands.",
+    flightHours: 2.2,
+    stayNames: ["Cannaregio room", "Dorsoduro studio", "Grand Canal hotel"],
+    stayAreas: ["Cannaregio", "Dorsoduro", "San Marco"],
+    experienceNames: ["Cicchetti & spritz crawl", "Murano & Burano day trip", "Rialto sunset gondola"],
+    experienceDetails: ["2.5h · five bacari", "Half day · vaporetto + glass", "1h · canal ride"],
+  },
+  {
+    country: "Italy",
+    city: "Milan",
+    blurb: "Design showrooms, aperitivo hours and Duomo rooftops.",
+    flightHours: 1.9,
+    stayNames: ["Navigli room", "Brera studio", "Porta Nuova hotel"],
+    stayAreas: ["Navigli", "Brera", "Porta Nuova"],
+    experienceNames: ["Aperitivo crawl", "Lake Como day trip", "Duomo rooftop sunset"],
+    experienceDetails: ["2.5h · five bars", "Full day · train + lake ferry", "1.5h · terraces"],
+  },
+  {
+    country: "Japan",
+    city: "Kyoto",
+    blurb: "Temple gardens, bamboo groves and kaiseki dinners.",
+    flightHours: 14.5,
+    stayNames: ["Gion machiya", "Higashiyama ryokan", "Arashiyama hotel"],
+    stayAreas: ["Gion", "Higashiyama", "Arashiyama"],
+    experienceNames: ["Nishiki market tasting", "Arashiyama bamboo day trip", "Fushimi Inari sunset walk"],
+    experienceDetails: ["2h · six stalls", "Half day · train + grove", "2h · shrine trails"],
+  },
+  {
+    country: "Japan",
+    city: "Osaka",
+    blurb: "Neon canals, takoyaki stalls and castle moats.",
+    flightHours: 14,
+    stayNames: ["Namba room", "Shinsekai guesthouse", "Umeda hotel"],
+    stayAreas: ["Namba", "Shinsekai", "Umeda"],
+    experienceNames: ["Dotonbori street food crawl", "Nara deer day trip", "Osaka castle sunset"],
+    experienceDetails: ["2.5h · five stalls", "Full day · train + park", "1.5h · moat walk"],
+  },
+  {
+    country: "Mexico",
+    city: "Cancún",
+    blurb: "Turquoise shallows, cenote swims and Maya ruins.",
+    flightHours: 10.5,
+    stayNames: ["Downtown room", "Playa hostel", "Hotel Zone resort"],
+    stayAreas: ["Downtown", "Playa", "Hotel Zone"],
+    experienceNames: ["Taco & marquesita crawl", "Chichén Itzá day trip", "Isla Mujeres sunset sail"],
+    experienceDetails: ["2.5h · five stops", "Full day · ruins + cenote", "2h · catamaran"],
+  },
+  {
+    country: "Morocco",
+    city: "Casablanca",
+    blurb: "Ocean promenades, Art Deco streets and mint tea.",
+    flightHours: 3.6,
+    stayNames: ["Gauthier room", "Habous riad", "Corniche hotel"],
+    stayAreas: ["Gauthier", "Habous", "Corniche"],
+    experienceNames: ["Souk & street food crawl", "Rabat day trip", "Hassan II mosque sunset"],
+    experienceDetails: ["2.5h · five stops", "Full day · train + medina", "1.5h · oceanfront"],
+  },
+  {
+    country: "Portugal",
+    city: "Funchal",
+    blurb: "Levada walks, cable cars and Atlantic sunsets.",
+    flightHours: 3.8,
+    stayNames: ["Zona Velha room", "Monte guesthouse", "Lido hotel"],
+    stayAreas: ["Zona Velha", "Monte", "Lido"],
+    experienceNames: ["Madeira wine tasting", "Pico do Arieiro day trip", "Funchal harbour sunset"],
+    experienceDetails: ["2h · five cellars", "Half day · mountain drive", "1.5h · waterfront walk"],
+  },
+  {
+    country: "Spain",
+    city: "Seville",
+    blurb: "Orange trees, flamenco tablaos and tapas alleys.",
+    flightHours: 2.7,
+    stayNames: ["Triana room", "Santa Cruz studio", "Alameda hotel"],
+    stayAreas: ["Triana", "Santa Cruz", "Alameda"],
+    experienceNames: ["Tapas & sherry crawl", "Córdoba day trip", "Plaza de España sunset"],
+    experienceDetails: ["2.5h · five bars", "Full day · high-speed train", "1.5h · park rowboat"],
+  },
+  {
+    country: "Spain",
+    city: "Valencia",
+    blurb: "Futuristic arts, paella origins and long beach walks.",
+    flightHours: 2.4,
+    stayNames: ["Ruzafa room", "El Carmen flat", "City of Arts hotel"],
+    stayAreas: ["Ruzafa", "El Carmen", "City of Arts"],
+    experienceNames: ["Paella cooking class", "Albufera day trip", "Turia gardens sunset ride"],
+    experienceDetails: ["2.5h · market + pan", "Half day · boat + rice fields", "2h · bike rental"],
+  },
+  {
+    country: "Spain",
+    city: "Mallorca",
+    blurb: "Hidden coves, Serra tram rides and old-town markets.",
+    flightHours: 2.5,
+    stayNames: ["Palma old town room", "Deià guesthouse", "Portixol hotel"],
+    stayAreas: ["Palma Old Town", "Deià", "Portixol"],
+    experienceNames: ["Sobrassada & wine tasting", "Sóller train day trip", "Cala sunset swim"],
+    experienceDetails: ["2h · five stops", "Full day · vintage train + tram", "1.5h · cliff cove"],
+  },
+  {
+    country: "Thailand",
+    city: "Chiang Mai",
+    blurb: "Temple bells, night bazaars and jungle waterfalls.",
+    flightHours: 12.5,
+    stayNames: ["Old City room", "Nimman flat", "Riverside resort"],
+    stayAreas: ["Old City", "Nimman", "Riverside"],
+    experienceNames: ["Night bazaar food crawl", "Doi Inthanon day trip", "Riverside sunset lanterns"],
+    experienceDetails: ["2.5h · six stalls", "Full day · waterfalls + temple", "1.5h · riverside bar"],
+  },
+  {
+    country: "Thailand",
+    city: "Phuket",
+    blurb: "Andaman beaches, longtail boats and old-town shophouses.",
+    flightHours: 12.5,
+    stayNames: ["Old Town room", "Kata beach bungalow", "Rawai villa"],
+    stayAreas: ["Old Town", "Kata", "Rawai"],
+    experienceNames: ["Seafood market crawl", "Phi Phi island day trip", "Promthep sunset viewpoint"],
+    experienceDetails: ["2.5h · five stalls", "Full day · speedboat + snorkel", "1.5h · clifftop cape"],
+  },
+  {
+    country: "United Kingdom",
+    city: "Manchester",
+    blurb: "Music venues, industrial heritage and Curry Mile.",
+    flightHours: 1,
+    stayNames: ["Northern Quarter room", "Ancoats flat", "Castlefield hotel"],
+    stayAreas: ["Northern Quarter", "Ancoats", "Castlefield"],
+    experienceNames: ["Curry Mile food crawl", "Peak District day trip", "Canal Street sunset"],
+    experienceDetails: ["2.5h · five stops", "Half day · train + hills", "1.5h · canalside walk"],
+  },
+  {
+    country: "United Kingdom",
+    city: "Glasgow",
+    blurb: "Victorian sandstone, live music and friendly pubs.",
+    flightHours: 1.3,
+    stayNames: ["West End room", "Merchant City flat", "Southside guesthouse"],
+    stayAreas: ["West End", "Merchant City", "Southside"],
+    experienceNames: ["Whisky & haggis crawl", "Loch Lomond day trip", "Clyde sunset walk"],
+    experienceDetails: ["2.5h · five pubs", "Full day · train + loch cruise", "1.5h · riverside"],
+  },
+  {
+    country: "United States",
+    city: "Los Angeles",
+    blurb: "Palm-lined boulevards, taco trucks and sunset beaches.",
+    flightHours: 11,
+    stayNames: ["Silver Lake room", "Venice apartment", "Santa Monica hotel"],
+    stayAreas: ["Silver Lake", "Venice", "Santa Monica"],
+    experienceNames: ["Taco truck crawl", "Griffith Observatory sunset", "Malibu coast day trip"],
+    experienceDetails: ["2.5h · five trucks", "1.5h · planetarium views", "Half day · coastal drive"],
+  },
+  {
+    country: "United States",
+    city: "Miami",
+    blurb: "Art Deco pastels, Cuban coffee and warm Atlantic water.",
+    flightHours: 9.5,
+    stayNames: ["Little Havana room", "Wynwood flat", "South Beach hotel"],
+    stayAreas: ["Little Havana", "Wynwood", "South Beach"],
+    experienceNames: ["Cuban coffee & sandwich crawl", "Everglades day trip", "South Beach sunset walk"],
+    experienceDetails: ["2.5h · five stops", "Half day · airboat tour", "1.5h · boardwalk"],
+  },
+  {
+    country: "United States",
+    city: "San Francisco",
+    blurb: "Steep hills, sourdough bakeries and foggy bay views.",
+    flightHours: 11,
+    stayNames: ["Mission room", "Hayes Valley flat", "Nob Hill hotel"],
+    stayAreas: ["Mission", "Hayes Valley", "Nob Hill"],
+    experienceNames: ["Mission food crawl", "Muir Woods day trip", "Golden Gate sunset bike"],
+    experienceDetails: ["2.5h · five stops", "Half day · ferry + redwoods", "2h · bridge ride"],
+  },
+  {
+    country: "Austria",
+    city: "Vienna",
+    blurb: "Coffee houses, grand palaces and evening concerts.",
+    flightHours: 2.2,
+    stayNames: ["Neubau room", "Innere Stadt flat", "Ringstrasse hotel"],
+    stayAreas: ["Neubau", "Innere Stadt", "Ringstrasse"],
+    experienceNames: ["Coffee & cake crawl", "Schönbrunn day trip", "Naschmarkt sunset wine"],
+    experienceDetails: ["2h · five cafés", "Half day · palace + gardens", "1.5h · market stroll"],
+  },
+  {
+    country: "Belgium",
+    city: "Brussels",
+    blurb: "Waffle stands, comic murals and Art Nouveau cafés.",
+    flightHours: 1.3,
+    stayNames: ["Saint-Gilles room", "Ixelles flat", "Grand Place hotel"],
+    stayAreas: ["Saint-Gilles", "Ixelles", "Grand Place"],
+    experienceNames: ["Waffle & beer crawl", "Bruges day trip", "Mont des Arts sunset"],
+    experienceDetails: ["2.5h · five stops", "Full day · train + canals", "1.5h · city viewpoints"],
+  },
+  {
+    country: "Czechia",
+    city: "Prague",
+    blurb: "Spires, riverside cafés and cobbled old-town nights.",
+    flightHours: 2,
+    stayNames: ["Vinohrady room", "Malá Strana studio", "Old Town hotel"],
+    stayAreas: ["Vinohrady", "Malá Strana", "Old Town"],
+    experienceNames: ["Beer & goulash crawl", "Kutná Hora day trip", "Charles Bridge sunrise"],
+    experienceDetails: ["2.5h · five pubs", "Half day · train + bone church", "1.5h · river walk"],
+  },
+  {
+    country: "Denmark",
+    city: "Copenhagen",
+    blurb: "Harbour swims, hygge cafés and bike lanes.",
+    flightHours: 1.9,
+    stayNames: ["Nørrebro room", "Vesterbro flat", "Nyhavn hotel"],
+    stayAreas: ["Nørrebro", "Vesterbro", "Nyhavn"],
+    experienceNames: ["Smørrebrød & coffee crawl", "Louisiana museum day trip", "Harbour sunset kayak"],
+    experienceDetails: ["2h · five stops", "Half day · train + art", "1.5h · canal paddle"],
+  },
+  {
+    country: "Finland",
+    city: "Helsinki",
+    blurb: "Design shops, sauna culture and Baltic ferries.",
+    flightHours: 3,
+    stayNames: ["Kallio room", "Punavuori flat", "Esplanadi hotel"],
+    stayAreas: ["Kallio", "Punavuori", "Esplanadi"],
+    experienceNames: ["Cinnamon bun & coffee crawl", "Suomenlinna ferry day", "Public sauna sunset"],
+    experienceDetails: ["2h · five stops", "Half day · ferry + fort", "2h · harbour dip"],
+  },
+  {
+    country: "Hungary",
+    city: "Budapest",
+    blurb: "Thermal baths, ruin bars and Danube bridges.",
+    flightHours: 2.5,
+    stayNames: ["Erzsébetváros room", "Buda Hills flat", "Danube hotel"],
+    stayAreas: ["Erzsébetváros", "Buda Hills", "Danube"],
+    experienceNames: ["Ruin bar crawl", "Széchenyi bath afternoon", "Buda Castle sunset"],
+    experienceDetails: ["2.5h · five bars", "2.5h · thermal pools", "1.5h · citadel views"],
+  },
+  {
+    country: "Iceland",
+    city: "Reykjavik",
+    blurb: "Geothermal pools, wool shops and northern lights.",
+    flightHours: 3.2,
+    stayNames: ["Laugavegur room", "Vesturbær flat", "Harbour hotel"],
+    stayAreas: ["Laugavegur", "Vesturbær", "Harbour"],
+    experienceNames: ["Icelandic hot dog & lamb crawl", "Golden Circle day trip", "Sky Lagoon sunset"],
+    experienceDetails: ["2h · five stops", "Full day · geysers + waterfall", "2h · geothermal soak"],
+  },
+  {
+    country: "Ireland",
+    city: "Dublin",
+    blurb: "Literary pubs, Georgian squares and coastal cliffs.",
+    flightHours: 1.4,
+    stayNames: ["Portobello room", "Temple Bar flat", "Docklands hotel"],
+    stayAreas: ["Portobello", "Temple Bar", "Docklands"],
+    experienceNames: ["Pub & stew crawl", "Howth cliff day trip", "Ha'penny Bridge sunset"],
+    experienceDetails: ["2.5h · five pubs", "Half day · DART + hike", "1.5h · river walk"],
+  },
+  {
+    country: "Norway",
+    city: "Oslo",
+    blurb: "Fjord ferries, sculpture parks and Nordic bakeries.",
+    flightHours: 2.1,
+    stayNames: ["Grünerløkka room", "Aker Brygge flat", "Sentrum hotel"],
+    stayAreas: ["Grünerløkka", "Aker Brygge", "Sentrum"],
+    experienceNames: ["Nordic bakery crawl", "Oslofjord island ferry", "Vigeland sunset walk"],
+    experienceDetails: ["2h · five stops", "Half day · ferry + swim", "1.5h · sculpture park"],
+  },
+  {
+    country: "Poland",
+    city: "Warsaw",
+    blurb: "Rebuilt old town, milk bars and Vistula beaches.",
+    flightHours: 2.4,
+    stayNames: ["Śródmieście room", "Praga studio", "Old Town hotel"],
+    stayAreas: ["Śródmieście", "Praga", "Old Town"],
+    experienceNames: ["Pierogi & vodka crawl", "Kraków day trip", "Vistula boulevard sunset"],
+    experienceDetails: ["2.5h · five stops", "Full day · express train", "1.5h · riverside"],
+  },
+  {
+    country: "Poland",
+    city: "Krakow",
+    blurb: "Castle hill, cloth hall and Kazimierz cafés.",
+    flightHours: 2.6,
+    stayNames: ["Kazimierz room", "Stare Miasto flat", "Podgórze hotel"],
+    stayAreas: ["Kazimierz", "Stare Miasto", "Podgórze"],
+    experienceNames: ["Zapiekanka & vodka crawl", "Wieliczka salt mine trip", "Wawel sunset walk"],
+    experienceDetails: ["2.5h · five stops", "Half day · underground chapel", "1.5h · castle hill"],
+  },
+  {
+    country: "Poland",
+    city: "Gdansk",
+    blurb: "Amber workshops, shipyard cranes and Baltic dunes.",
+    flightHours: 2.2,
+    stayNames: ["Main Town room", "Oliwa guesthouse", "Wrzeszcz flat"],
+    stayAreas: ["Main Town", "Oliwa", "Wrzeszcz"],
+    experienceNames: ["Pierogi & fish crawl", "Sopot beach day trip", "Motława sunset walk"],
+    experienceDetails: ["2.5h · five stops", "Half day · train + pier", "1.5h · riverside"],
+  },
+  {
+    country: "Sweden",
+    city: "Stockholm",
+    blurb: "Island-hopping ferries, fika breaks and old-town alleys.",
+    flightHours: 2.3,
+    stayNames: ["Södermalm room", "Gamla Stan flat", "Östermalm hotel"],
+    stayAreas: ["Södermalm", "Gamla Stan", "Östermalm"],
+    experienceNames: ["Fika & cardamom bun crawl", "Vaxholm ferry day trip", "Monteliusvägen sunset"],
+    experienceDetails: ["2h · five cafés", "Half day · archipelago ferry", "1.5h · cliff path"],
+  },
+  {
+    country: "Switzerland",
+    city: "Zurich",
+    blurb: "Lakefront promenades, chocolate shops and Alpine trains.",
+    flightHours: 1.7,
+    stayNames: ["Kreis 4 room", "Niederdorf flat", "Lakefront hotel"],
+    stayAreas: ["Kreis 4", "Niederdorf", "Lakefront"],
+    experienceNames: ["Chocolate & cheese crawl", "Lucerne day trip", "Lake Zurich sunset swim"],
+    experienceDetails: ["2h · five stops", "Half day · train + old town", "1.5h · lakeside"],
+  },
+  {
+    country: "Türkiye",
+    city: "Istanbul",
+    blurb: "Ferry crossings, bazaar smells and rooftop call to prayer.",
+    flightHours: 3.8,
+    stayNames: ["Karaköy room", "Sultanahmet flat", "Bosphorus hotel"],
+    stayAreas: ["Karaköy", "Sultanahmet", "Bosphorus"],
+    experienceNames: ["Meze & baklava crawl", "Bosphorus sunset cruise", "Hagia Sophia morning"],
+    experienceDetails: ["2.5h · five stops", "2h · ferry ride", "1.5h · guided visit"],
+  },
+  {
+    country: "Türkiye",
+    city: "Antalya",
+    blurb: "Turquoise coves, Roman ruins and long summer nights.",
+    flightHours: 4.3,
+    stayNames: ["Kaleiçi room", "Lara beach flat", "Old Harbour hotel"],
+    stayAreas: ["Kaleiçi", "Lara", "Old Harbour"],
+    experienceNames: ["Turkish breakfast spread", "Perge & Aspendos day trip", "Konyaaltı sunset walk"],
+    experienceDetails: ["2h · village breakfast", "Half day · ruins + theatre", "1.5h · pebble beach"],
+  },
+  {
+    country: "United Arab Emirates",
+    city: "Dubai",
+    blurb: "Desert dunes, sky-high views and gold-souk haggling.",
+    flightHours: 7,
+    stayNames: ["Al Quoz room", "Jumeirah flat", "Marina hotel"],
+    stayAreas: ["Al Quoz", "Jumeirah", "Marina"],
+    experienceNames: ["Old souk & street food crawl", "Desert dune safari", "Burj Khalifa sunset"],
+    experienceDetails: ["2.5h · five stops", "Half day · dunes + BBQ", "1.5h · observation deck"],
+  },
+  {
+    country: "South Korea",
+    city: "Seoul",
+    blurb: "Palace gates, street tents and neon shopping streets.",
+    flightHours: 14,
+    stayNames: ["Hongdae room", "Bukchon hanok", "Gangnam hotel"],
+    stayAreas: ["Hongdae", "Bukchon", "Gangnam"],
+    experienceNames: ["Street food & soju crawl", "DMZ day trip", "Namsan sunset walk"],
+    experienceDetails: ["2.5h · five stalls", "Half day · guided tour", "1.5h · cable car"],
+  },
+  {
+    country: "Singapore",
+    city: "Singapore",
+    blurb: "Hawker centres, supertrees and tropical rainstorms.",
+    flightHours: 13,
+    stayNames: ["Tiong Bahru room", "Little India flat", "Marina hotel"],
+    stayAreas: ["Tiong Bahru", "Little India", "Marina"],
+    experienceNames: ["Hawker centre crawl", "Sentosa island day trip", "Marina Bay sunset walk"],
+    experienceDetails: ["2.5h · five stalls", "Half day · cable car + beach", "1.5h · light show"],
+  },
+  {
+    country: "Vietnam",
+    city: "Hanoi",
+    blurb: "Old Quarter motorbikes, pho mornings and lake walks.",
+    flightHours: 12.5,
+    stayNames: ["Old Quarter room", "Ba Dinh flat", "West Lake hotel"],
+    stayAreas: ["Old Quarter", "Ba Đình", "West Lake"],
+    experienceNames: ["Street food & egg coffee crawl", "Ha Long Bay day trip", "Hoan Kiem sunset walk"],
+    experienceDetails: ["2.5h · five stalls", "Full day · boat + caves", "1.5h · lakeside"],
+  },
+  {
+    country: "Vietnam",
+    city: "Ho Chi Minh City",
+    blurb: "Coffee rooftops, market alleys and motorbike rivers.",
+    flightHours: 12.5,
+    stayNames: ["District 1 room", "Binh Thanh flat", "Saigon hotel"],
+    stayAreas: ["District 1", "Bình Thạnh", "Saigon"],
+    experienceNames: ["Banh mi & coffee crawl", "Mekong Delta day trip", "Saigon rooftop sunset"],
+    experienceDetails: ["2.5h · five stops", "Full day · boat + orchard", "1.5h · skyline bar"],
+  },
+  {
+    country: "India",
+    city: "Mumbai",
+    blurb: "Train rushes, seaside promenades and Bollywood dreams.",
+    flightHours: 9.5,
+    stayNames: ["Bandra room", "Colaba flat", "Marine Drive hotel"],
+    stayAreas: ["Bandra", "Colaba", "Marine Drive"],
+    experienceNames: ["Street food & chai crawl", "Elephanta caves day trip", "Marine Drive sunset"],
+    experienceDetails: ["2.5h · six stalls", "Half day · ferry + caves", "1.5h · seaside promenade"],
+  },
+  {
+    country: "India",
+    city: "New Delhi",
+    blurb: "Mughal forts, spice lanes and rooftop chai.",
+    flightHours: 9,
+    stayNames: ["Hauz Khas room", "Paharganj flat", "Connaught hotel"],
+    stayAreas: ["Hauz Khas", "Paharganj", "Connaught Place"],
+    experienceNames: ["Chandni Chowk food crawl", "Agra Taj Mahal day trip", "Lodhi Garden sunset"],
+    experienceDetails: ["2.5h · six stalls", "Full day · express train", "1.5h · garden walk"],
+  },
+  {
+    country: "Australia",
+    city: "Sydney",
+    blurb: "Harbour ferries, surf beaches and coastal walks.",
+    flightHours: 23,
+    stayNames: ["Newtown room", "Manly flat", "Circular Quay hotel"],
+    stayAreas: ["Newtown", "Manly", "Circular Quay"],
+    experienceNames: ["Coffee & brunch crawl", "Blue Mountains day trip", "Bondi to Coogee sunset walk"],
+    experienceDetails: ["2h · five cafés", "Full day · train + cliffs", "2h · coastal trail"],
+  },
+  {
+    country: "Australia",
+    city: "Melbourne",
+    blurb: "Laneway coffee, street art and tram life.",
+    flightHours: 23,
+    stayNames: ["Fitzroy room", "St Kilda flat", "CBD hotel"],
+    stayAreas: ["Fitzroy", "St Kilda", "CBD"],
+    experienceNames: ["Laneway coffee crawl", "Great Ocean Road day trip", "Yarra sunset walk"],
+    experienceDetails: ["2h · five cafés", "Full day · coast + cliffs", "1.5h · riverside"],
+  },
+  {
+    country: "Brazil",
+    city: "Rio de Janeiro",
+    blurb: "Beach volleyball, samba nights and granite peaks.",
+    flightHours: 12,
+    stayNames: ["Santa Teresa room", "Ipanema flat", "Copacabana hotel"],
+    stayAreas: ["Santa Teresa", "Ipanema", "Copacabana"],
+    experienceNames: ["Feijoada & caipirinha crawl", "Christ the Redeemer trip", "Arpoador sunset"],
+    experienceDetails: ["2.5h · five stops", "Half day · train + viewpoint", "1.5h · beach rocks"],
+  },
+  {
+    country: "Canada",
+    city: "Toronto",
+    blurb: "Neighbourhood markets, lakefront paths and diverse kitchens.",
+    flightHours: 7.5,
+    stayNames: ["Kensington room", "Queen West flat", "Harbourfront hotel"],
+    stayAreas: ["Kensington", "Queen West", "Harbourfront"],
+    experienceNames: ["Kensington Market food crawl", "Niagara Falls day trip", "Toronto Islands sunset"],
+    experienceDetails: ["2.5h · six stops", "Full day · train + boat", "1.5h · ferry + beach"],
+  },
+  {
+    country: "Canada",
+    city: "Vancouver",
+    blurb: "Sea-to-sky views, sushi bars and rainforest trails.",
+    flightHours: 10,
+    stayNames: ["Mount Pleasant room", "Gastown flat", "Coal Harbour hotel"],
+    stayAreas: ["Mount Pleasant", "Gastown", "Coal Harbour"],
+    experienceNames: ["Granville market tasting", "Sea to Sky day trip", "Stanley Park sunset bike"],
+    experienceDetails: ["2h · five stalls", "Half day · gondola + fjord", "2h · seawall cycle"],
+  },
+  {
+    country: "South Africa",
+    city: "Cape Town",
+    blurb: "Table Mountain views, wine valleys and penguin beaches.",
+    flightHours: 11.5,
+    stayNames: ["Bo-Kaap room", "Sea Point flat", "Camps Bay hotel"],
+    stayAreas: ["Bo-Kaap", "Sea Point", "Camps Bay"],
+    experienceNames: ["Braai & wine crawl", "Cape Peninsula day trip", "Lion's Head sunset hike"],
+    experienceDetails: ["2.5h · five stops", "Full day · penguins + cape", "2h · summit trail"],
+  },
+  {
+    country: "Egypt",
+    city: "Cairo",
+    blurb: "Pyramids on the skyline, Nile cruises and bazaar nights.",
+    flightHours: 4.8,
+    stayNames: ["Zamalek room", "Garden City flat", "Nile view hotel"],
+    stayAreas: ["Zamalek", "Garden City", "Nile Corniche"],
+    experienceNames: ["Koshari & street food crawl", "Giza pyramids day trip", "Nile sunset felucca"],
+    experienceDetails: ["2.5h · five stops", "Half day · guide + Sphinx", "1.5h · river sail"],
+  },
 ];
 
 export function listCountries(): string[] {
@@ -355,7 +906,7 @@ export function buildParts(
   const prefs = opts.preferences ?? {};
   const live = opts.live ?? null;
 
-  // Illustrative fallback flights — carry the same leg shape as live Duffel
+  // Illustrative fallback flights — carry the same leg shape as live fares
   // fares so the itinerary illustration renders identically when offline.
   const checkIn = opts.preferences?.checkIn ?? "";
   const nightsSafe = safeNights;
@@ -412,7 +963,7 @@ export function buildParts(
   };
   const checkOutDate = addDays(checkIn, nightsSafe);
   const originCode = originAirportCode(origin);
-  const destCode = cityAirportCode(info.city) || originCode;
+  const destCode = cityAirportCode(info.city) || info.city.trim().slice(0, 3).toUpperCase() || originCode;
   const minutesOut = Math.round(info.flightHours * 60);
   const minutesBack = Math.round(info.flightHours * 60 * 1.04);
   const canShowLegs = Boolean(checkIn && checkOutDate);
@@ -466,7 +1017,7 @@ export function buildParts(
   ];
 
   // Illustrative transfer packages: home ↔ departure airport + destination
-  // airport ↔ hotel, round trip (4 legs). Live Hotelbeds transfers replace
+  // airport ↔ hotel, round trip (4 legs). Live transfers replace
   // these with the same leg shape.
   const home = prefs.homeLocation;
   const homeLabel = home?.label?.trim() || prefs.transportPickup?.trim() || origin;
@@ -720,8 +1271,8 @@ export function buildParts(
   const illustrativeFlight = price(flightDefs);
 
   // Live options replace the illustrative ones part-by-part:
-  //  - Flights come from Duffel
-  //  - Stay / Transportation / Experience come from Hotelbeds
+  //  - Flights, stays and car hire come from live inventory
+  //  - Experiences come from live activities
   const liveTransportOptions = [
     ...(live?.transports ?? []),
     ...(live?.carHire ?? []),
@@ -737,7 +1288,7 @@ export function buildParts(
 
   // Live options stay complete here; feature/interest preferences pick the best
   // matching option in `pickPreferred` and notes explain when live inventory has
-  // no facility-level match (that needs the Hotelbeds Content API).
+  // no facility-level match in the live catalog.
   return [
     { key: "flight", label: "Flight", options: flightOptions },
     { key: "stay", label: "Stay", options: stayOptions },
@@ -785,7 +1336,7 @@ function liveStatusFor(
     !stay.options.some((o) => stayFeatures.every((f) => matchesStayFeature(o, f)))
   ) {
     notes.push(
-      `Live Hotelbeds stays could not be filtered by ${stayFeatures.join(", ")} — room facilities need the Content API, so all live options are shown.`,
+      `Live stays could not be filtered by ${stayFeatures.join(", ")} — showing all live options.`,
     );
   }
 
@@ -798,7 +1349,7 @@ function liveStatusFor(
     !exp.options.some((o) => interests.some((i) => matchesInterest(o, i)))
   ) {
     notes.push(
-      `No live Hotelbeds experience matched ${interests.join(", ")} — showing all live options.`,
+      `No live experience matched ${interests.join(", ")} — showing all live options.`,
     );
   }
 
@@ -806,7 +1357,9 @@ function liveStatusFor(
     flights: hasLive("flight"),
     stays: hasLive("stay"),
     experiences: hasLive("experience"),
-    transportation: transportOptions.some((o) => o.category === "transfer"),
+    transportation: transportOptions.some(
+      (o) => o.category === "transfer" || o.category === "car-hire",
+    ),
     carHire: transportOptions.some((o) => o.category === "car-hire"),
     notes: notes.length ? notes : undefined,
   };
@@ -1041,7 +1594,7 @@ export function defaultSummary(info: CityInfo, nights: number, budget: number) {
   return `A ${nights}-night trip to ${info.city} with flights, transportation, stay and experiences all within your $${budget.toLocaleString("en-US")} budget.`;
 }
 
-/** Selects the best default options for live (Hotelbeds) parts. */
+/** Selects the best default options for live parts. */
 function defaultLiveSelections(parts: JourneyPart[]): Partial<JourneySelections> {
   const picks: Partial<JourneySelections> = {};
   const byPrice = (options: JourneyOption[]) =>
@@ -1093,7 +1646,14 @@ export function createPlan(
   const safeNights = clampNights(nights);
   const safeBudget = clampBudget(budget);
   const origin = opts.origin?.trim() || DEFAULT_ORIGIN;
-  const preferences: JourneyPreferences = { ...(opts.preferences ?? {}), origin };
+  const preferences: JourneyPreferences = {
+    adults: 2,
+    children: 0,
+    ...(opts.preferences ?? {}),
+    origin,
+  };
+  preferences.adults = Math.max(1, Math.round(preferences.adults ?? 2));
+  preferences.children = Math.max(0, Math.round(preferences.children ?? 0));
   const checkIn = normalizeCheckIn(preferences.checkIn ?? defaultCheckIn());
   const checkOut = checkOutFor(checkIn, safeNights);
   preferences.checkIn = checkIn;
@@ -1210,8 +1770,10 @@ export type PlanChanges = {
   origin?: string;
   selections?: Partial<JourneySelections>;
   preferences?: Partial<JourneyPreferences>;
-  /** Fresh live Hotelbeds inventory when destination or dates changed. */
+  /** Fresh live inventory. Stays and cars on a budget change; every suite on a date change. */
   live?: LiveInventory | null;
+  /** Drop previous live catalogs even when a suite in `live` came back empty. */
+  replaceLive?: boolean;
   /** Refreshed transport options (e.g. after changing stay or flight). */
   transports?: JourneyOption[] | null;
   /** Reset preferences that were explicitly cleared */
@@ -1262,15 +1824,13 @@ export function applyChanges(
     mergedPreferences.flightPreference = changes.preferences?.flightPreference;
   }
 
-  // Preserve live Hotelbeds options when destination/dates/nights did not change,
-  // so budget, origin or selection amendments make zero new API calls and keep
-  // real prices. Otherwise rebuild from the fresh live inventory (or illustrative
-  // fallback when none was supplied).
+  // Fresh live inventory always rebuilds parts. Otherwise preserve existing live
+  // options across budget/origin/selection amendments (zero new API calls).
   const nextLive = changes.live ?? (inventoryChanged ? null : undefined);
   const hasLiveParts = plan.parts.some((part) => part.options.some((o) => o.source === "live"));
+  const forceLiveRebuild = changes.live != null;
   let parts: JourneyPart[];
-  if (!inventoryChanged && hasLiveParts) {
-    // Preserve live options (and real prices) across budget/origin/selection amendments.
+  if (!forceLiveRebuild && !inventoryChanged && hasLiveParts) {
     parts = plan.parts;
   } else {
     parts = buildParts(nextInfo, nights, budget, {
@@ -1278,6 +1838,17 @@ export function applyChanges(
       preferences: mergedPreferences,
       live: nextLive ?? null,
     });
+    // A failed suite keeps its previous live catalog only when the dates did not
+    // change. A new budget reloads stays and cars; a new date replaces every suite.
+    const scheduleChanged = datesChanged || nightsChanged;
+    if (changes.live && !destinationChanged && !scheduleChanged && !changes.replaceLive) {
+      parts = parts.map((part) => {
+        if (part.options.some((option) => option.source === "live")) return part;
+        const previous = plan.parts.find((candidate) => candidate.key === part.key);
+        const previousLive = previous?.options.filter((option) => option.source === "live") ?? [];
+        return previousLive.length ? { ...part, options: previousLive } : part;
+      });
+    }
   }
   // A stay/flight change refreshes only the transport part, keeping every
   // other live option and price intact.

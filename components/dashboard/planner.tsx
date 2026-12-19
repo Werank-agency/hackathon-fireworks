@@ -52,7 +52,7 @@ export function Planner() {
               <circle cx="9" cy="21.5" r="2" fill="var(--lagoon-300)" />
               <path d="M18.4 20.8l2.3 2.3 4.4-4.9" fill="none" stroke="#0b161c" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            doable<span className="text-lagoon-300">.</span>
+            doablely<span className="text-lagoon-300">.</span>
           </span>
           <span className="h-3 w-px bg-white/15" aria-hidden="true" />
           <span className="font-mono text-[10px] tracking-[0.12em] text-on-dark-subtle uppercase">

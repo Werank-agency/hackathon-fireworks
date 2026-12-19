@@ -17,11 +17,11 @@ export function SiteFooter() {
           >
             <BrandMark className="size-7 shrink-0 text-ink-950" />
             <span className="leading-none">
-              doable<span className="text-lagoon-600">.</span>
+              doablely<span className="text-lagoon-600">.</span>
             </span>
           </Link>
           <p className="mt-1.5 text-sm text-ink-3">
-            Everyone deserves a break. Let&rsquo;s make it Doable.
+            Everyone deserves a break. Let&rsquo;s make it Doablely.
           </p>
         </div>
 
@@ -40,7 +40,7 @@ export function SiteFooter() {
 
       <div className="border-t border-line">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-1 px-5 py-5 text-xs text-ink-3 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <p>© 2026 doable. All rights reserved.</p>
+          <p>© 2026 doablely. All rights reserved.</p>
           <p>Sample prices are for illustration only.</p>
         </div>
       </div>

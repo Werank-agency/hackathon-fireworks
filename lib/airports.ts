@@ -1,5 +1,5 @@
 /**
- * Client-safe airport-code mapping shared by the Duffel adapter (server) and
+ * Client-safe airport-code mapping shared by the flight adapter (server) and
  * the journey engine's illustrative fallback (client + server).
  */
 
@@ -26,6 +26,8 @@ const ORIGIN_CODES: Array<{ pattern: RegExp; code: string }> = [
   { pattern: /\brome\b/i, code: "ROM" },
   { pattern: /\blisbon\b/i, code: "LIS" },
   { pattern: /\bnew york\b|\bjfk\b|\bnewark\b/i, code: "NYC" },
+  { pattern: /\bkyiv\b|\bkiev\b|\bukraine\b/i, code: "KBP" },
+  { pattern: /\bwarsaw\b|\bchopin\b/i, code: "WAW" },
 ];
 
 export function originAirportCode(origin: string): string {
@@ -40,7 +42,7 @@ export function originAirportCode(origin: string): string {
   return "LON";
 }
 
-/** Airport IATA code for a catalog destination city (mirrors lib/hotelbeds/codes.ts). */
+/** Airport IATA code for a catalog destination city. */
 const CITY_AIRPORTS: Record<string, string> = {
   Split: "SPU",
   Paris: "CDG",
@@ -60,6 +62,64 @@ const CITY_AIRPORTS: Record<string, string> = {
   Bangkok: "BKK",
   Edinburgh: "EDI",
   "New York": "JFK",
+  Warsaw: "WAW",
+  Kyiv: "KBP",
+  Kiev: "KBP",
+  // Expanded catalog
+  Dubrovnik: "DBV",
+  Lyon: "LYS",
+  Marseille: "MRS",
+  Nice: "NCE",
+  Munich: "MUC",
+  Hamburg: "HAM",
+  Santorini: "JTR",
+  Jakarta: "CGK",
+  Venice: "VCE",
+  Milan: "MXP",
+  Kyoto: "KIX",
+  Osaka: "KIX",
+  Cancún: "CUN",
+  Casablanca: "CMN",
+  Funchal: "FNC",
+  Seville: "SVQ",
+  Valencia: "VLC",
+  Mallorca: "PMI",
+  "Chiang Mai": "CNX",
+  Phuket: "HKT",
+  Manchester: "MAN",
+  Glasgow: "GLA",
+  "Los Angeles": "LAX",
+  Miami: "MIA",
+  "San Francisco": "SFO",
+  Vienna: "VIE",
+  Brussels: "BRU",
+  Prague: "PRG",
+  Copenhagen: "CPH",
+  Helsinki: "HEL",
+  Budapest: "BUD",
+  Reykjavik: "KEF",
+  Dublin: "DUB",
+  Oslo: "OSL",
+  Krakow: "KRK",
+  Gdansk: "GDN",
+  Stockholm: "ARN",
+  Zurich: "ZRH",
+  Istanbul: "IST",
+  Antalya: "AYT",
+  Dubai: "DXB",
+  Seoul: "ICN",
+  Singapore: "SIN",
+  Hanoi: "HAN",
+  "Ho Chi Minh City": "SGN",
+  Mumbai: "BOM",
+  "New Delhi": "DEL",
+  Sydney: "SYD",
+  Melbourne: "MEL",
+  "Rio de Janeiro": "GIG",
+  Toronto: "YYZ",
+  Vancouver: "YVR",
+  "Cape Town": "CPT",
+  Cairo: "CAI",
 };
 
 export function cityAirportCode(city: string): string {

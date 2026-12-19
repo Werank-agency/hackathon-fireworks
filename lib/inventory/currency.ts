@@ -1,5 +1,5 @@
 /**
- * Hotelbeds returns prices in the currency of the contract (usually EUR or GBP).
+ * Live prices arrive in the contract currency (usually EUR or GBP).
  * The planner works in USD, so we convert using fixed demo rates and keep the
  * original amount + currency so the UI can show the conversion honestly.
  */
@@ -52,7 +52,7 @@ export function convertToUsd(amount: number, currency: string | undefined): Conv
   };
 }
 
-/** Formats an original Hotelbeds amount, e.g. "€123.50". */
+/** Formats an original amount, e.g. "€123.50". */
 export function formatOriginalAmount(amount: number, currency: string | undefined): string {
   const code = (currency ?? "USD").toUpperCase();
   const symbol = CURRENCY_SYMBOLS[code] ?? `${code} `;
@@ -61,10 +61,7 @@ export function formatOriginalAmount(amount: number, currency: string | undefine
   return `${symbol}${text}`;
 }
 
-/**
- * Converts a USD cap back to the Hotelbeds contract currency (EUR on the
- * evaluation account) so it can be sent as an API price filter.
- */
+/** Converts a USD cap back into the contract currency for an API price filter. */
 export function usdToLocal(usd: number, currency = "EUR"): number {
   const code = currency.toUpperCase();
   const rate = USD_PER_UNIT[code] ?? 1;

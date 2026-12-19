@@ -20,19 +20,19 @@ export type JourneyOption = {
   imageFit?: "cover" | "contain";
   /** Extra metadata shown on cards (rating, duration, stops…) */
   meta?: string[];
-  /** Where the option came from: live Hotelbeds inventory or the illustrative fallback. */
+  /** Where the option came from: live inventory or the illustrative fallback. */
   source?: "live" | "illustrative";
-  /** Hotelbeds hotel code for a live stay (used to route transfers to the hotel). */
+  /** Hotel code for a live stay (used to route transfers to the hotel). */
   hotelCode?: string;
-  /** Hotelbeds rate key for live availability (used for later booking). */
+  /** Rate key for live availability (used for later booking). */
   rateKey?: string;
   /** Multiple rate keys when an option is a pair (e.g. transfer ARRIVAL + DEPARTURE). */
   rateKeys?: string[];
   rateType?: string;
-  /** Original Hotelbeds currency + amount before demo USD conversion. */
+  /** Original currency + amount before demo USD conversion. */
   currency?: string;
   originalPrice?: number;
-  /** Transportation sub-type for live Hotelbeds options. */
+  /** Transportation sub-type for live options. */
   category?: "transfer" | "car-hire";
   /** Longer description from the provider (hotel blurb, activity summary, transfer notes). */
   description?: string;
@@ -110,7 +110,7 @@ export type FlightLeg = {
 /** A bookable room + rate combination for a live hotel stay. */
 export type RoomOffer = {
   id: string;
-  /** Room code from Hotelbeds, e.g. "DBL.ST". */
+  /** Room code, e.g. "DBL.ST". */
   roomCode?: string;
   /** Display name, e.g. "Double Standard". */
   name: string;
@@ -141,7 +141,7 @@ export type JourneySelections = {
   flight: string;
   transport: string;
   stay: string;
-  /** Selected room-rate id within the chosen stay option (live Hotelbeds rooms). */
+  /** Selected room-rate id within the chosen stay option. */
   stayRoom?: string;
   /** Primary (first) experience — kept in sync with `experiences[0]`. */
   experience: string;
@@ -167,11 +167,15 @@ export type JourneyPreferences = {
   transportMode?: "taxi" | "transit" | "transfer" | "car-hire";
   /** ISO check-in date the plan was priced for. */
   checkIn?: string;
+  /** Adults the live prices were searched for. */
+  adults?: number;
+  /** Children the live prices were searched for. */
+  children?: number;
   flightPreference?: "cheapest" | "direct" | "checked-bag" | "flexible";
   notes?: string[];
 };
 
-/** Live inventory snapshot returned by the Hotelbeds + Duffel integrations. */
+/** Live inventory snapshot for a destination + dates. */
 export type LiveInventory = {
   flights?: JourneyOption[] | null;
   stays: JourneyOption[] | null;
@@ -205,7 +209,7 @@ export type JourneyPlan = {
   selections: JourneySelections;
   preferences: JourneyPreferences;
   total: number;
-  /** Which parts are backed by live Hotelbeds availability. */
+  /** Which parts are backed by live availability. */
   live?: JourneyLiveStatus;
   updatedAt: string;
 };

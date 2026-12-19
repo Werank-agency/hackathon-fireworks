@@ -1,5 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
-import { BreakToken, DoableToken } from "@/components/landing/hero-tokens";
+import { BreakToken, DoablelyToken } from "@/components/landing/hero-tokens";
 import {
   FireworksMark,
   PalmSticker,
@@ -68,13 +68,13 @@ export function Hero() {
             a <BreakToken />.
           </span>
           <span className="block">
-            Let&rsquo;s make it <DoableToken />
+            Let&rsquo;s make it <DoablelyToken />
             <span className="text-lagoon">.</span>
           </span>
         </h1>
 
         <p className="mt-7 max-w-2xl text-base leading-relaxed font-medium text-ink-2 sm:text-xl sm:leading-relaxed">
-          Everyone deserves a chance to get away and make memories. Tell Doable
+          Everyone deserves a chance to get away and make memories. Tell Doablely
           your <strong className="font-semibold text-ink">budget</strong>, and
           our AI will plan a trip that fits, so you can enjoy the break you
           deserve without worrying about the cost.

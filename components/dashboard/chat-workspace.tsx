@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import Link from "next/link";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import {
@@ -22,6 +23,7 @@ import {
   Plus,
   Sparkles,
   Square,
+  Ticket,
   Trash2,
   X,
 } from "lucide-react";
@@ -32,17 +34,19 @@ import {
 } from "@/components/dashboard/create-journey-modal";
 import { JourneyPlanPanel } from "@/components/dashboard/journey-plan-panel";
 import { BookingModal } from "@/components/dashboard/booking-modal";
+import { TicketsModal } from "@/components/dashboard/tickets-modal";
+import type { BookingSummary } from "@/lib/booking-types";
+import { isOpenBooking } from "@/lib/booking-status";
 import {
   TripOptionsBoard,
   type PendingPick,
   type PickAction,
 } from "@/components/dashboard/option-cards";
-import { ProviderMark } from "@/components/dashboard/provider-mark";
 import { useJourneysRealtime } from "@/components/dashboard/use-journeys-realtime";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { sortJourneys } from "@/lib/journey-record";
-import { providersForPart } from "@/lib/providers";
-import { applyChanges, experienceIdsOf, findCityMention, roomOf } from "@/lib/journey-engine";
+import { applyChanges, experienceIdsOf, roomOf } from "@/lib/journey-engine";
+import { parseTripRoute } from "@/lib/trip-route";
 import { defaultCheckIn, isValidISODate, normalizeCheckIn } from "@/lib/dates";
 import type {
   DashboardUser,
@@ -97,14 +101,45 @@ function planLabel(plan: JourneyPlan | null, fallback: string) {
   return `${plan.origin} → ${plan.city}`;
 }
 
+/** Prefer the richer local copy when a realtime event arrives with empty chat. */
+function mergeJourneyRecord(
+  local: JourneySummary | undefined,
+  incoming: JourneySummary,
+): JourneySummary {
+  if (!local) return incoming;
+  const localMessages = local.messages ?? [];
+  const incomingMessages = incoming.messages ?? [];
+  const keepLocalMessages =
+    localMessages.length > incomingMessages.length ||
+    (localMessages.length > 0 && incomingMessages.length === 0);
+  const keepLocalPlan = Boolean(local.plan) && !incoming.plan;
+  return {
+    ...incoming,
+    messages: keepLocalMessages ? localMessages : incomingMessages,
+    plan: keepLocalPlan ? local.plan : incoming.plan ?? local.plan,
+    lastMessage:
+      keepLocalMessages && local.lastMessage
+        ? local.lastMessage
+        : incoming.lastMessage || local.lastMessage,
+    title:
+      incoming.title && incoming.title !== "Untitled journey"
+        ? incoming.title
+        : local.title,
+  };
+}
+
 export function ChatWorkspace({
   user,
   initialJourneys,
+  initialBookings = [],
 }: {
   user: DashboardUser;
   initialJourneys: JourneySummary[];
+  initialBookings?: BookingSummary[];
 }) {
   const [journeys, setJourneys] = useState<JourneySummary[]>(initialJourneys);
+  const [bookings, setBookings] = useState<BookingSummary[]>(initialBookings);
+  const [ticketsBooking, setTicketsBooking] = useState<BookingSummary | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -118,10 +153,16 @@ export function ChatWorkspace({
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
   const [avatarFailed, setAvatarFailed] = useState(false);
+  /** Sidebar glow: journey currently being created / researched. */
+  const [workingId, setWorkingId] = useState<string | null>(null);
 
   const activeIdRef = useRef<string | null>(null);
   const planRef = useRef<JourneyPlan | null>(null);
   const pendingPlanRef = useRef<JourneyPlan | null>(null);
+  /** Journey id the in-flight chat turn belongs to (survives sidebar switches). */
+  const chatJourneyIdRef = useRef<string | null>(null);
+  const workingIdRef = useRef<string | null>(null);
+  const messagesRef = useRef<JourneyUIMessage[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
   /** The scrollable chat container (we scroll this directly, never the window). */
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -153,6 +194,9 @@ export function ChatWorkspace({
   useEffect(() => {
     planRef.current = plan;
   }, [plan]);
+  useEffect(() => {
+    workingIdRef.current = workingId;
+  }, [workingId]);
 
   const activeJourney = useMemo(
     () => journeys.find((j) => j.id === activeId) ?? null,
@@ -167,6 +211,79 @@ export function ChatWorkspace({
     () => new DefaultChatTransport<JourneyUIMessage>({ api: "/api/chat" }),
     [],
   );
+
+  /**
+   * Writes the in-memory conversation for a journey into the sidebar list and
+   * PocketBase so switching tabs / journeys / pages never drops it.
+   */
+  const flushJourneySnapshot = useCallback(
+    (journeyId: string | null, snapshot?: {
+      messages?: JourneyUIMessage[];
+      plan?: JourneyPlan | null;
+    }, options?: { keepalive?: boolean }) => {
+      if (!journeyId) return;
+      const nextMessages = snapshot?.messages ?? messagesRef.current;
+      const nextPlan =
+        snapshot?.plan !== undefined
+          ? snapshot.plan
+          : pendingPlanRef.current ?? planRef.current;
+      if (!nextMessages.length && !nextPlan) return;
+
+      const lastMessage =
+        [...nextMessages]
+          .reverse()
+          .map(messageText)
+          .find((text) => text.trim())
+          ?.slice(0, 120) ?? "";
+
+      setJourneys((prev) =>
+        sortJourneys(
+          prev.map((j) =>
+            j.id === journeyId
+              ? {
+                  ...j,
+                  title: nextPlan ? planLabel(nextPlan, j.title) : j.title,
+                  origin: nextPlan?.origin ?? j.origin,
+                  country: nextPlan?.country ?? j.country,
+                  city: nextPlan?.city ?? j.city,
+                  nights: nextPlan?.nights ?? j.nights,
+                  budget: nextPlan?.budget ?? j.budget,
+                  plan: nextPlan ?? j.plan,
+                  messages: nextMessages.length ? nextMessages : j.messages,
+                  lastMessage: lastMessage || j.lastMessage,
+                  status: nextPlan ? "planned" : j.status || "planning",
+                  updated: new Date().toISOString(),
+                }
+              : j,
+          ),
+        ),
+      );
+
+      void fetch(`/api/journeys/${journeyId}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          plan: nextPlan ?? undefined,
+          messages: nextMessages,
+          lastMessage: lastMessage || undefined,
+          status: nextPlan ? "planned" : "planning",
+          title: nextPlan ? planLabel(nextPlan, "").slice(0, 80) : undefined,
+          origin: nextPlan?.origin,
+          country: nextPlan?.country,
+          city: nextPlan?.city,
+          nights: nextPlan?.nights,
+          budget: nextPlan?.budget,
+        }),
+        keepalive: options?.keepalive === true,
+      }).catch(() => {});
+    },
+    [],
+  );
+
+  const flushRef = useRef(flushJourneySnapshot);
+  useEffect(() => {
+    flushRef.current = flushJourneySnapshot;
+  }, [flushJourneySnapshot]);
 
   const { messages, sendMessage, status, stop, error, clearError, setMessages } =
     useChat<JourneyUIMessage>({
@@ -187,11 +304,13 @@ export function ChatWorkspace({
         }
       },
       onFinish: ({ messages: allMessages }) => {
-        const id = activeIdRef.current;
+        const id = chatJourneyIdRef.current ?? activeIdRef.current;
         const nextPlan = pendingPlanRef.current;
         pendingPlanRef.current = null;
         setPendingPick(null);
         if (!id) return;
+        messagesRef.current = allMessages;
+        if (workingIdRef.current === id) setWorkingId(null);
         // The server persists the finished turn itself; this just keeps the
         // sidebar list instant while the realtime event catches up.
         setJourneys((prev) =>
@@ -209,6 +328,12 @@ export function ChatWorkspace({
                     plan: nextPlan ?? j.plan,
                     status: nextPlan ? "planned" : j.status,
                     messages: allMessages,
+                    lastMessage:
+                      [...allMessages]
+                        .reverse()
+                        .map(messageText)
+                        .find((text) => text.trim())
+                        ?.slice(0, 120) ?? j.lastMessage,
                     updated: new Date().toISOString(),
                   }
                 : j,
@@ -218,6 +343,30 @@ export function ChatWorkspace({
       },
       onError: () => {
         setPendingPick(null);
+        // Keep the journey in the list as "planning" so it does not vanish
+        // when a mid-flight request is aborted by switching windows.
+        const id = chatJourneyIdRef.current ?? activeIdRef.current;
+        if (id) {
+          setJourneys((prev) =>
+            sortJourneys(
+              prev.map((j) =>
+                j.id === id
+                  ? {
+                      ...j,
+                      status: "planning",
+                      messages:
+                        messagesRef.current.length > 0
+                          ? messagesRef.current
+                          : j.messages,
+                      updated: new Date().toISOString(),
+                    }
+                  : j,
+              ),
+            ),
+          );
+          flushRef.current(id, undefined, { keepalive: true });
+        }
+        if (workingIdRef.current === id) setWorkingId(null);
         setSteps((prev) =>
           prev.map((s) => (s.status === "active" ? { ...s, status: "done" } : s)),
         );
@@ -228,6 +377,9 @@ export function ChatWorkspace({
   useEffect(() => {
     busyRef.current = busy;
   }, [busy]);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   // Keep the sidebar in sync with the database in real time (other tabs,
   // server-side persistence finishing, etc.).
@@ -236,6 +388,7 @@ export function ChatWorkspace({
     onEvent: ({ action, journey }) => {
       if (action === "delete") {
         setJourneys((prev) => prev.filter((j) => j.id !== journey.id));
+        if (workingIdRef.current === journey.id) setWorkingId(null);
         if (activeIdRef.current === journey.id) {
           activeIdRef.current = null;
           planRef.current = null;
@@ -249,41 +402,167 @@ export function ChatWorkspace({
       }
       setJourneys((prev) => {
         const exists = prev.some((j) => j.id === journey.id);
-        if (!exists) return sortJourneys([journey, ...prev]);
+        const merged = mergeJourneyRecord(
+          prev.find((j) => j.id === journey.id),
+          journey,
+        );
+        if (!exists) return sortJourneys([merged, ...prev]);
         return sortJourneys(
-          prev.map((j) => (j.id === journey.id ? journey : j)),
+          prev.map((j) => (j.id === journey.id ? merged : j)),
         );
       });
-      // If the active journey was updated while we are idle (e.g. from another
-      // tab), adopt the latest saved plan + conversation.
+      if (
+        journey.status === "planned" &&
+        workingIdRef.current === journey.id
+      ) {
+        setWorkingId(null);
+      }
+      // Adopt finished background research into the open chat (or when idle).
       if (
         journey.id === activeIdRef.current &&
         !busyRef.current &&
-        journey.plan &&
         journey.messages &&
         journey.messages.length > 0 &&
         journey.updated !== activeJourneyRef.current?.updated
       ) {
-        planRef.current = journey.plan;
-        pendingPlanRef.current = null;
-        setPlan(journey.plan);
+        if (journey.plan) {
+          planRef.current = journey.plan;
+          pendingPlanRef.current = null;
+          setPlan(journey.plan);
+          setSteps((prev) =>
+            prev.map((step) =>
+              step.status === "active" ? { ...step, status: "done" } : step,
+            ),
+          );
+        }
         setMessages(journey.messages);
       }
     },
   });
 
+  // Mirror the live conversation into the sidebar entry while the agent works,
+  // so switching away mid-stream still shows the journey with its prompt.
+  const messageCount = messages.length;
+  useEffect(() => {
+    const id = activeIdRef.current;
+    if (!id || messageCount === 0) return;
+    const snapshot = messagesRef.current;
+    const nextPlan = pendingPlanRef.current ?? planRef.current;
+    const stillWorking = workingIdRef.current === id || busyRef.current;
+    setJourneys((prev) => {
+      const current = prev.find((j) => j.id === id);
+      if (!current) return prev;
+      if (
+        current.messages.length === snapshot.length &&
+        current.plan === (nextPlan ?? current.plan) &&
+        (!stillWorking || current.status === "planning")
+      ) {
+        return prev;
+      }
+      return sortJourneys(
+        prev.map((j) =>
+          j.id === id
+            ? {
+                ...j,
+                messages: snapshot,
+                plan: nextPlan ?? j.plan,
+                title: nextPlan ? planLabel(nextPlan, j.title) : j.title,
+                status: nextPlan
+                  ? "planned"
+                  : stillWorking
+                    ? "planning"
+                    : j.status,
+                lastMessage:
+                  [...snapshot]
+                    .reverse()
+                    .map(messageText)
+                    .find((text) => text.trim())
+                    ?.slice(0, 120) ?? j.lastMessage,
+                updated: new Date().toISOString(),
+              }
+            : j,
+        ),
+      );
+    });
+  }, [messageCount, plan]);
+
+  useEffect(() => {
+    const onLeave = () => {
+      const id = chatJourneyIdRef.current ?? activeIdRef.current;
+      flushJourneySnapshot(id, undefined, { keepalive: true });
+    };
+    const refreshFromServer = async () => {
+      try {
+        const response = await fetch("/api/journeys", {
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+        });
+        if (!response.ok) return;
+        const data = (await response.json()) as { journeys?: JourneySummary[] };
+        const remote = data.journeys ?? [];
+        setJourneys((prev) => {
+          if (!remote.length) return prev;
+          const byId = new Map(prev.map((j) => [j.id, j]));
+          for (const incoming of remote) {
+            byId.set(
+              incoming.id,
+              mergeJourneyRecord(byId.get(incoming.id), incoming),
+            );
+          }
+          // Never drop a local in-progress journey the server has not echoed yet.
+          for (const local of prev) {
+            if (
+              !byId.has(local.id) &&
+              (local.status === "planning" || local.id === workingIdRef.current)
+            ) {
+              byId.set(local.id, local);
+            }
+          }
+          return sortJourneys([...byId.values()]);
+        });
+      } catch {
+        // Keep the local list if refresh fails.
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") onLeave();
+      else void refreshFromServer();
+    };
+    window.addEventListener("pagehide", onLeave);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", onLeave);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [flushJourneySnapshot]);
+
   const sendText = useCallback(
-    (text: string, homeOverride?: { label: string; address?: string; lat?: number; lng?: number } | null) =>
-      sendMessage(
+    (text: string, homeOverride?: { label: string; address?: string; lat?: number; lng?: number } | null) => {
+      const id = activeIdRef.current;
+      chatJourneyIdRef.current = id;
+      if (id) {
+        setWorkingId(id);
+        setJourneys((prev) =>
+          sortJourneys(
+            prev.map((j) =>
+              j.id === id
+                ? { ...j, status: "planning", updated: new Date().toISOString() }
+                : j,
+            ),
+          ),
+        );
+      }
+      return sendMessage(
         { text },
         {
           body: {
-            journeyId: activeIdRef.current,
+            journeyId: id,
             plan: planRef.current,
             homeLocation: homeOverride ?? planRef.current?.preferences?.homeLocation ?? homeLocationRef.current ?? undefined,
           },
         },
-      ),
+      );
+    },
     [sendMessage],
   );
 
@@ -323,30 +602,52 @@ export function ChatWorkspace({
 
   const openJourney = useCallback(
     (journey: JourneySummary) => {
-      if (busy) void stop();
+      const leavingId = activeIdRef.current;
+      if (leavingId && leavingId !== journey.id) {
+        flushJourneySnapshot(leavingId);
+      }
+      // Only abort an interactive chat stream — background `after()` research
+      // for other journeys keeps running on the server regardless.
+      const wasBusy = busy;
+      if (wasBusy) void stop();
       activeIdRef.current = journey.id;
+      if (!wasBusy) chatJourneyIdRef.current = journey.id;
       planRef.current = journey.plan ?? null;
       homeLocationRef.current = journey.plan?.preferences?.homeLocation ?? null;
       pendingPlanRef.current = null;
       setActiveId(journey.id);
       setMessages(journey.messages ?? []);
       setPlan(journey.plan ?? null);
-      setSteps([]);
+      setSteps(
+        journey.status === "planning" && !journey.plan
+          ? [
+              {
+                id: "background-plan",
+                label: "Researching your trip",
+                detail: journey.title,
+                status: "active",
+                meta: "live",
+              },
+            ]
+          : [],
+      );
       setActivePart("flight");
       setPendingPick(null);
       setSidebarOpen(false);
       setInput("");
       clearError();
-      // Opening a journey should land on its latest message.
       stickToBottomRef.current = true;
       requestAnimationFrame(() => scrollChatToBottom("auto"));
     },
-    [busy, stop, setMessages, clearError, scrollChatToBottom],
+    [busy, stop, setMessages, clearError, scrollChatToBottom, flushJourneySnapshot],
   );
 
   const startNewJourney = useCallback(() => {
-    if (busy) void stop();
+    flushJourneySnapshot(activeIdRef.current);
+    const wasBusy = busy;
+    if (wasBusy) void stop();
     activeIdRef.current = null;
+    if (!wasBusy) chatJourneyIdRef.current = null;
     planRef.current = null;
     homeLocationRef.current = null;
     pendingPlanRef.current = null;
@@ -360,12 +661,22 @@ export function ChatWorkspace({
     setInput("");
     clearError();
     setModalOpen(true);
-  }, [busy, stop, setMessages, clearError]);
+  }, [busy, stop, setMessages, clearError, flushJourneySnapshot]);
 
   const createJourney = useCallback(
     async (draft: NewJourneyDraft) => {
       setCreating(true);
       try {
+        const homeLocation = draft.originCoords
+          ? {
+              label: draft.origin,
+              address: draft.originAddress,
+              lat: draft.originCoords.lat,
+              lng: draft.originCoords.lng,
+            }
+          : draft.originAddress
+            ? { label: draft.origin, address: draft.originAddress }
+            : undefined;
         const response = await fetch("/api/journeys", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -377,34 +688,37 @@ export function ChatWorkspace({
             nights: draft.nights,
             budget: draft.budget,
             checkIn: draft.checkIn,
+            firstMessage: draft.firstMessage,
+            homeLocation,
           }),
         });
         if (!response.ok) throw new Error("Could not create journey");
         const data = (await response.json()) as { journey: JourneySummary };
-        const journey = {
+        const journey: JourneySummary = {
           ...data.journey,
+          status: "planning",
           lastMessage: draft.firstMessage,
         };
         activeIdRef.current = journey.id;
+        chatJourneyIdRef.current = journey.id;
         planRef.current = null;
         pendingPlanRef.current = null;
-        const homeLocation = draft.originCoords
-          ? {
-              label: draft.origin,
-              address: draft.originAddress,
-              lat: draft.originCoords.lat,
-              lng: draft.originCoords.lng,
-            }
-          : draft.originAddress
-            ? { label: draft.origin, address: draft.originAddress }
-            : null;
-        homeLocationRef.current = homeLocation;
+        homeLocationRef.current = homeLocation ?? null;
+        // Stream the first turn so the chat shows live research steps /
+        // micro-animations. If the traveller leaves mid-stream, /api/chat's
+        // `after()` finishes the plan in the background.
         pendingPromptRef.current = {
           journeyId: journey.id,
           text: draft.firstMessage,
-          homeLocation: homeLocation ?? undefined,
+          homeLocation,
         };
-        setJourneys((prev) => [journey, ...prev.filter((j) => j.id !== journey.id)]);
+        setWorkingId(journey.id);
+        setJourneys((prev) =>
+          sortJourneys([
+            journey,
+            ...prev.filter((j) => j.id !== journey.id),
+          ]),
+        );
         setActiveId(journey.id);
         setMessages([]);
         setPlan(null);
@@ -428,17 +742,16 @@ export function ChatWorkspace({
     // Typing into the empty state should still create a saved journey record
     // before the first agent turn runs, so every search is persisted.
     if (activeIdRef.current) return activeIdRef.current;
-    const destination = findCityMention(firstMessage);
+    const route = parseTripRoute(firstMessage);
     const budgetMatch = firstMessage.match(/\$\s*([\d,]+)/);
     const nightsMatch = firstMessage.match(/(\d+)\s*nights?/i);
     const budget = budgetMatch
       ? Math.max(150, Number.parseInt(budgetMatch[1].replace(/,/g, ""), 10) || 0)
       : 750;
     const nights = nightsMatch ? Number.parseInt(nightsMatch[1], 10) : 5;
-    const originMatch = firstMessage.match(/\bfrom\s+([A-Z][A-Za-z .'-]{1,40}?)(?=\s+to\b|,|\.|$)/i);
-    const origin = originMatch?.[1]?.trim() || "London";
-    const city = destination?.city ?? "Lisbon";
-    const country = destination?.country ?? "Portugal";
+    const origin = route.origin || "London";
+    const city = route.city;
+    const country = route.country || undefined;
     const checkInMatch = firstMessage.match(/\b(?:check[- ]?in|departing|on)\s+(\d{4}-\d{2}-\d{2})\b/i);
     const checkIn = normalizeCheckIn(
       checkInMatch && isValidISODate(checkInMatch[1]) ? checkInMatch[1] : defaultCheckIn(),
@@ -448,7 +761,7 @@ export function ChatWorkspace({
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          title: `${origin} → ${city}`,
+          title: city ? `${origin} → ${city}` : "New journey",
           origin,
           country,
           city,
@@ -460,10 +773,14 @@ export function ChatWorkspace({
       if (!response.ok) return null;
       const data = (await response.json()) as { journey: JourneySummary };
       activeIdRef.current = data.journey.id;
-      setJourneys((prev) => [
-        data.journey,
-        ...prev.filter((j) => j.id !== data.journey.id),
-      ]);
+      chatJourneyIdRef.current = data.journey.id;
+      setWorkingId(data.journey.id);
+      setJourneys((prev) =>
+        sortJourneys([
+          { ...data.journey, status: "planning" },
+          ...prev.filter((j) => j.id !== data.journey.id),
+        ]),
+      );
       setActiveId(data.journey.id);
       return data.journey.id;
     } catch {
@@ -565,7 +882,7 @@ export function ChatWorkspace({
 
   /**
    * Switches the room-rate within the selected live stay. This is a pure local
-   * plan update (no agent turn, no Hotelbeds call) persisted via PATCH so the
+   * plan update (no agent turn, no inventory call) persisted via PATCH so the
    * model can never reinterpret it as a different hotel or transport change.
    */
   const selectRoom = useCallback(
@@ -587,7 +904,7 @@ export function ChatWorkspace({
       setPlan(next);
       setActivePart("stay");
       // Ask the planner to confirm the room pick — it keeps the same stay, so
-      // airport transfers stay routed to this hotel and no new Hotelbeds calls
+      // airport transfers stay routed to this hotel and no new inventory calls
       // are needed.
       void sendText(
         `Pick the room "${room.name} · ${room.board}" for ${option.name} (optionId ${optionId}) (roomId ${roomId})`,
@@ -689,6 +1006,28 @@ export function ChatWorkspace({
           className="mt-5 min-h-0 flex-1"
           viewportClassName="px-3 pb-4"
         >
+          <Link
+            href="/dashboard/bookings"
+            onClick={() => setSidebarOpen(false)}
+            className="focus-ring flex items-center gap-2.5 rounded-2xl border border-lagoon/25 bg-clay/55 px-3 py-3 transition-colors hover:border-lagoon/45"
+          >
+            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-white text-lagoon-deep">
+              <Ticket aria-hidden="true" className="size-4" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-ink">
+                Your bookings
+              </span>
+              <span className="block truncate text-[11px] text-ink-3">
+                {bookings.length === 0
+                  ? "No trips booked yet"
+                  : `${bookings.filter((booking) => isOpenBooking(booking)).length} upcoming · ${bookings.length} total`}
+              </span>
+            </span>
+          </Link>
+
+          <div className="my-4 h-px bg-line" />
+
           <p className="px-2 text-[10px] font-semibold tracking-[0.16em] text-ink-3 uppercase">
             Your journeys
           </p>
@@ -700,12 +1039,19 @@ export function ChatWorkspace({
             )}
             {journeys.map((journey) => {
               const active = journey.id === activeId;
+              const working =
+                journey.id === workingId ||
+                (journey.status === "planning" && !journey.plan);
               return (
                 <div
                   key={journey.id}
                   className={cn(
                     "group flex items-center gap-1 rounded-xl pr-1 transition-colors",
-                    active ? "bg-clay/70" : "hover:bg-cream",
+                    working
+                      ? "journey-working"
+                      : active
+                        ? "bg-clay/70"
+                        : "hover:bg-cream",
                   )}
                 >
                   <button
@@ -713,26 +1059,35 @@ export function ChatWorkspace({
                     onClick={() => openJourney(journey)}
                     className="focus-ring flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left"
                   >
-                    <MessageSquare
-                      aria-hidden="true"
-                      className={cn(
-                        "size-3.5 shrink-0",
-                        active ? "text-lagoon" : "text-ink-4",
-                      )}
-                    />
+                    {working ? (
+                      <LoaderCircle
+                        aria-hidden="true"
+                        className="size-3.5 shrink-0 animate-spin text-lagoon"
+                      />
+                    ) : (
+                      <MessageSquare
+                        aria-hidden="true"
+                        className={cn(
+                          "size-3.5 shrink-0",
+                          active ? "text-lagoon" : "text-ink-4",
+                        )}
+                      />
+                    )}
                     <span className="min-w-0">
                       <span
                         className={cn(
                           "block truncate text-sm font-medium",
-                          active ? "text-ink" : "text-ink-2",
+                          working || active ? "text-ink" : "text-ink-2",
                         )}
                       >
                         {journey.title}
                       </span>
                       <span className="block truncate text-[11px] text-ink-3">
-                        {journey.city
-                          ? `${journey.city} · $${journey.budget.toLocaleString("en-US")}`
-                          : "Planning…"}
+                        {working
+                          ? "Planning your trip…"
+                          : journey.city
+                            ? `${journey.city} · $${journey.budget.toLocaleString("en-US")}`
+                            : "Planning…"}
                       </span>
                     </span>
                   </button>
@@ -845,6 +1200,7 @@ export function ChatWorkspace({
                 <EmptyState
                   name={user.name}
                   onStart={startNewJourney}
+                  onType={() => inputRef.current?.focus()}
                   onSuggestion={(s) => onCreateSuggestion(s, createJourney)}
                 />
               ) : (
@@ -989,11 +1345,18 @@ export function ChatWorkspace({
                     </button>
                   )}
                 </form>
+                {!plan && !busy && (
+                  <button
+                    type="button"
+                    onClick={startNewJourney}
+                    className="focus-ring mt-2 text-[11px] font-semibold text-lagoon-deep hover:underline"
+                  >
+                    Prefer the planner? Open it instead
+                  </button>
+                )}
                 <p className="mt-2 text-center text-[10px] text-ink-3">
-                  Flights are live Duffel availability (test mode); stays,
-                  transportation and experiences are live Hotelbeds availability
-                  (test environment), converted to USD. Booking confirmation is
-                  not enabled yet.
+                  Live prices, converted to USD. Hackathon checkout is
+                  simulated — no real charge is made.
                 </p>
               </div>
             </div>
@@ -1020,12 +1383,38 @@ export function ChatWorkspace({
         <CreateJourneyModal
           onClose={() => setModalOpen(false)}
           onCreate={(draft) => void createJourney(draft)}
+          onTypeInstead={() => {
+            setModalOpen(false);
+            requestAnimationFrame(() => inputRef.current?.focus());
+          }}
           creating={creating}
         />
       )}
 
       {bookingOpen && plan && (
-        <BookingModal plan={plan} onClose={() => setBookingOpen(false)} />
+        <BookingModal
+          plan={plan}
+          user={user}
+          journeyId={activeId}
+          onClose={() => setBookingOpen(false)}
+          onBooked={(booking) => {
+            setBookings((prev) => [
+              booking,
+              ...prev.filter((item) => item.id !== booking.id),
+            ]);
+          }}
+          onViewTickets={(booking) => {
+            setBookingOpen(false);
+            setTicketsBooking(booking);
+          }}
+        />
+      )}
+
+      {ticketsBooking && (
+        <TicketsModal
+          booking={ticketsBooking}
+          onClose={() => setTicketsBooking(null)}
+        />
       )}
     </div>
   );
@@ -1050,10 +1439,12 @@ function onCreateSuggestion(
 function EmptyState({
   name,
   onStart,
+  onType,
   onSuggestion,
 }: {
   name: string;
   onStart: () => void;
+  onType: () => void;
   onSuggestion: (suggestion: (typeof SUGGESTIONS)[number]) => void;
 }) {
   const greeting = useGreeting();
@@ -1066,19 +1457,28 @@ function EmptyState({
         {greeting}, {firstName(name)}.
       </h1>
       <p className="mt-3 max-w-md text-sm leading-relaxed text-ink-3 sm:text-base">
-        Tell me where you want to go and your whole-trip budget. I&apos;ll check
-        live Duffel flights plus Hotelbeds stays, transportation and
-        experiences, and build a plan that fits.
+        Start with the planner, or type the trip here. You can switch between
+        the two at any time.
       </p>
 
-      <button
-        type="button"
-        onClick={onStart}
-        className="focus-ring mt-7 inline-flex h-11 items-center gap-2 rounded-xl bg-lagoon px-5 text-sm font-semibold text-white transition-colors hover:bg-lagoon-deep"
-      >
-        <Plus aria-hidden="true" className="size-4" />
-        New journey
-      </button>
+      <div className="mt-7 grid w-full max-w-md gap-2 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={onStart}
+          className="focus-ring inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-lagoon px-4 text-sm font-semibold text-white transition-colors hover:bg-lagoon-deep"
+        >
+          <Plus aria-hidden="true" className="size-4" />
+          Use the planner
+        </button>
+        <button
+          type="button"
+          onClick={onType}
+          className="focus-ring inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-ink transition-colors hover:border-lagoon/40"
+        >
+          <MessageSquare aria-hidden="true" className="size-4 text-lagoon" />
+          Type in the chat
+        </button>
+      </div>
 
       <div className="mt-8 w-full">
         <p className="text-[10px] font-semibold tracking-[0.16em] text-ink-3 uppercase">
@@ -1132,7 +1532,6 @@ function ThinkingLine() {
 }
 
 function StepRow({ step }: { step: JourneyStep }) {
-  const providers = step.part ? providersForPart(step.part) : [];
   return (
     <div className="step-in flex items-start gap-2.5 rounded-xl border border-line bg-white/70 px-3 py-2.5">
       <span className="mt-0.5 grid size-4 shrink-0 place-items-center">
@@ -1152,26 +1551,6 @@ function StepRow({ step }: { step: JourneyStep }) {
           >
             {step.label}
           </span>
-          {providers.length > 0 && (
-            <span className="inline-flex items-center gap-1.5">
-              <span className="flex -space-x-1.5">
-                {providers.map((p) => (
-                  <ProviderMark
-                    key={p.id}
-                    provider={p}
-                    size="xs"
-                    className={cn(
-                      "ring-2 ring-white transition-opacity",
-                      step.status === "active" ? "opacity-100" : "opacity-55",
-                    )}
-                  />
-                ))}
-              </span>
-              <span className="font-mono text-[10px] text-ink-3">
-                {step.sites ?? providers.length} sites
-              </span>
-            </span>
-          )}
         </span>
         {step.detail && (
           <span className="mt-0.5 block text-[11px] leading-snug text-ink-3">

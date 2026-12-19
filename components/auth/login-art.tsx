@@ -62,7 +62,7 @@ export function LoginArt() {
 
       <div className="relative z-10">
         <p className="font-mono text-[10px] font-semibold tracking-[0.24em] uppercase">
-          Doable / Budget-first travel
+          Doablely / Budget-first travel
         </p>
         <h2 className="mt-4 max-w-md font-display text-4xl leading-[1.06] font-semibold tracking-tight lg:text-5xl">
           One budget.

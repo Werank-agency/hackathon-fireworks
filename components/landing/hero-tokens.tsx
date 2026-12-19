@@ -126,7 +126,7 @@ export function BreakToken() {
 }
 
 /** Brand pill token with a plane sticker that gently bobs. */
-export function DoableToken() {
+export function DoablelyToken() {
   const reduce = useReducedMotion() ?? false;
 
   return (
@@ -148,7 +148,7 @@ export function DoableToken() {
           <PlaneSticker className="size-full drop-shadow-[0_0.03em_0.04em_rgb(0_0_0/0.25)]" />
         </motion.span>
       </span>
-      <span className="col-start-1 row-start-1 whitespace-nowrap">Doable</span>
+      <span className="col-start-1 row-start-1 whitespace-nowrap">Doablely</span>
     </span>
   );
 }

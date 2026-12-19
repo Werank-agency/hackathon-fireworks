@@ -16,7 +16,7 @@ export type StayMapCanvasProps = {
 function stayPin(label?: string) {
   const safeLabel = label ? label.replace(/</g, "&lt;").slice(0, 28) : "Stay";
   return L.divIcon({
-    className: "doable-map-pin",
+    className: "doablely-map-pin",
     html: `<div style="position:relative;width:26px;height:26px;">
       <span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:999px;background:#0b7e6c;border:3px solid #fff;box-shadow:0 0 0 4px rgb(11 126 108 / 0.2), 0 4px 10px rgb(11 22 28 / 0.45);display:block;"></span>
       <span style="position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:4px;background:#0b161c;color:#f4f7f8;font:600 10px/1 ui-sans-serif,system-ui,sans-serif;padding:5px 8px;border-radius:999px;white-space:nowrap;box-shadow:0 6px 14px -6px rgb(11 22 28 / 0.6);pointer-events:none;">${safeLabel}</span>
@@ -54,7 +54,7 @@ export default function StayMapCanvas({
       touchZoom={interactive}
       zoomControl={false}
       attributionControl={false}
-      className={`${className} doable-map relative z-0 isolate`}
+      className={`${className} doablely-map relative z-0 isolate`}
       style={{ background: "#f4f7f8" }}
     >
       <TileLayer

@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "doable",
+  "name": "doablely",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-12-10",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
@@ -12,16 +12,21 @@
     {
       // Self-reference service binding (must match the worker name)
       "binding": "WORKER_SELF_REFERENCE",
-      "service": "doable"
+      "service": "doablely"
     }
   ],
   "images": {
     "binding": "IMAGES"
   },
+  "routes": [
+    { "pattern": "doablely.com", "custom_domain": true },
+    { "pattern": "www.doablely.com", "custom_domain": true }
+  ],
   "vars": {
     "POCKETBASE_URL": "http://pocketbases-pocketbase-decb2d-82-165-57-3.sslip.io",
     "NEXT_PUBLIC_POCKETBASE_URL": "http://pocketbases-pocketbase-decb2d-82-165-57-3.sslip.io",
-    "FIREWORKS_MODEL": "accounts/fireworks/models/deepseek-v4p1-flash"
+    "FIREWORKS_MODEL": "accounts/fireworks/models/deepseek-v4p1-flash",
+    "INVENTORY_URL": "https://fireworks.82.165.57.3.sslip.io"
   },
   "observability": {
     "enabled": true

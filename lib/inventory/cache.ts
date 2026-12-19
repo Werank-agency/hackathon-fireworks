@@ -7,7 +7,7 @@ type CacheState = {
   inflight: Map<string, Promise<unknown>>;
 };
 
-const STATE_KEY = "__doableHotelbedsCache";
+const STATE_KEY = "__doablelyInventoryCache";
 export const DEFAULT_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
 function state(): CacheState {

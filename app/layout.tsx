@@ -21,9 +21,9 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "Doable — Everyone deserves a break. Let's make it Doable.",
+  title: "Doablely — Everyone deserves a break. Let's make it Doablely.",
   description:
-    "Everyone deserves a chance to get away and make memories. Tell Doable your budget, and our AI will plan a trip that fits, so you can enjoy the break you deserve without worrying about the cost.",
+    "Everyone deserves a chance to get away and make memories. Tell Doablely your budget, and our AI will plan a trip that fits, so you can enjoy the break you deserve without worrying about the cost.",
 };
 
 export const viewport: Viewport = {

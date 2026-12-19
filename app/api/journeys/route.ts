@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthToken, getCurrentUser } from "@/lib/auth";
-import { createJourney, loadJourneys } from "@/lib/journey-store";
+import { createJourney, loadJourneys, updateJourney } from "@/lib/journey-store";
+import type { JourneyUIMessage } from "@/lib/journey-types";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -24,6 +25,7 @@ export async function POST(request: NextRequest) {
   let city: string | undefined;
   let nights: number | undefined;
   let budget: number | undefined;
+  let firstMessage: string | undefined;
   try {
     const body = await request.json();
     if (typeof body.title === "string" && body.title.trim()) {
@@ -34,6 +36,9 @@ export async function POST(request: NextRequest) {
     if (typeof body.city === "string") city = body.city.trim().slice(0, 80);
     if (typeof body.nights === "number") nights = body.nights;
     if (typeof body.budget === "number") budget = body.budget;
+    if (typeof body.firstMessage === "string" && body.firstMessage.trim()) {
+      firstMessage = body.firstMessage.trim().slice(0, 2000);
+    }
   } catch {
     // Use defaults.
   }
@@ -48,5 +53,29 @@ export async function POST(request: NextRequest) {
   if (!journey) {
     return NextResponse.json({ error: "Could not create journey" }, { status: 500 });
   }
+
+  // Seed the prompt so the journey stays visible + glowing while the chat
+  // stream (with live research steps) runs. Completion is handled by /api/chat.
+  if (firstMessage) {
+    const userMessage: JourneyUIMessage = {
+      id: `user-${Date.now().toString(36)}`,
+      role: "user",
+      parts: [{ type: "text", text: firstMessage }],
+    };
+    await updateJourney(token, user.id, journey.id, {
+      status: "planning",
+      lastMessage: firstMessage.slice(0, 120),
+      messages: [userMessage],
+    }).catch(() => {});
+    return NextResponse.json({
+      journey: {
+        ...journey,
+        status: "planning",
+        lastMessage: firstMessage.slice(0, 120),
+        messages: [userMessage],
+      },
+    });
+  }
+
   return NextResponse.json({ journey });
 }

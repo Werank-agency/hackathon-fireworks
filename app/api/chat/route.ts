@@ -1,10 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
-import { runJourneyAgent } from "@/lib/ai-agent";
+import { after, NextRequest, NextResponse } from "next/server";
+import { completeJourneyTurn, runJourneyAgent } from "@/lib/ai-agent";
 import { getAuthToken, getCurrentUser } from "@/lib/auth";
 import { updateJourney } from "@/lib/journey-store";
 import type { HomeLocation, JourneyPlan, JourneyUIMessage } from "@/lib/journey-types";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 function lastUserText(messages: JourneyUIMessage[]) {
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -44,11 +44,13 @@ export async function POST(request: NextRequest) {
   const journeyId = body.journeyId ?? null;
   const userId = user.id;
 
-  // Mark the journey as planning before we start streaming.
+  // Persist the prompt immediately so leaving the page mid-stream still leaves
+  // the journey (and at least the latest user message) in the sidebar.
   if (journeyId) {
     await updateJourney(token, userId, journeyId, {
       status: "planning",
       lastMessage: lastUserText(messages).slice(0, 120),
+      messages,
     }).catch(() => {});
   }
 
@@ -67,30 +69,46 @@ export async function POST(request: NextRequest) {
 
   const { response, done } = await runJourneyAgent(messages, initialPlan, homeLocation);
 
-  // Persist the finished conversation + plan once the agent stream ends.
-  // This is driven by the stream's own completion promise, so it does not
-  // depend on the browser staying connected or on a client PATCH arriving.
+  // Persist after the stream closes. If the browser aborted mid-research
+  // (switch journey / refresh), finish the turn server-side so the journey
+  // still completes and stays in the sidebar.
   if (journeyId) {
-    void done
-      .then(async ({ messages: allMessages, plan: finalPlan }) => {
+    after(async () => {
+      try {
+        const streamed = await Promise.race([
+          done,
+          new Promise<null>((resolve) => {
+            setTimeout(() => resolve(null), 2500);
+          }),
+        ]);
+        const result =
+          streamed ??
+          (await completeJourneyTurn(messages, initialPlan, homeLocation));
+
         const saved = await updateJourney(token, userId, journeyId, {
-          origin: finalPlan.origin,
-          country: finalPlan.country,
-          city: finalPlan.city,
-          nights: finalPlan.nights,
-          budget: finalPlan.budget,
+          title: `${result.plan.origin} → ${result.plan.city}`.slice(0, 80),
+          origin: result.plan.origin,
+          country: result.plan.country,
+          city: result.plan.city,
+          nights: result.plan.nights,
+          budget: result.plan.budget,
           status: "planned",
-          plan: finalPlan,
-          messages: allMessages,
+          plan: result.plan,
+          messages: result.messages,
           lastMessage: lastUserText(messages).slice(0, 120),
         });
         if (!saved) {
           console.error("[chat] failed to persist journey", journeyId);
         }
-      })
-      .catch((error) => {
+      } catch (error) {
         console.error("[chat] persistence error", error);
-      });
+        await updateJourney(token, userId, journeyId, {
+          status: "planning",
+          lastMessage: lastUserText(messages).slice(0, 120),
+          messages,
+        }).catch(() => {});
+      }
+    });
   }
 
   return response;

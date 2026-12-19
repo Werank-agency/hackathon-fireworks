@@ -4,7 +4,7 @@ import { GoogleButton } from "@/components/auth/google-button";
 import { LoginArt } from "@/components/auth/login-art";
 
 export const metadata: Metadata = {
-  title: "Sign in — Doable",
+  title: "Sign in — Doablely",
 };
 
 // The sign-in wall is request-driven (OAuth error feedback) and not cached.
@@ -57,7 +57,7 @@ export default async function LoginPage({
           </p>
 
           <p className="mt-16 text-xs leading-relaxed text-ink-3">
-            By continuing, you agree to Doable&apos;s terms and privacy policy.
+            By continuing, you agree to Doablely&apos;s terms and privacy policy.
           </p>
         </div>
       </section>
