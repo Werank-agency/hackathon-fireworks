@@ -793,10 +793,21 @@ export function findCityByCountry(country: string): CityInfo | undefined {
   return DESTINATIONS.find((d) => d.country.toLowerCase() === c);
 }
 
+/** City names that are also everyday words and only count in travel context. */
+const AMBIGUOUS_CITY_WORDS = new Set(["split", "nice"]);
+
 /** Finds any catalog city mentioned in free text (used by the offline planner). */
 export function findCityMention(text: string): CityInfo | undefined {
   const lower = text.toLowerCase();
-  return DESTINATIONS.find((d) => lower.includes(d.city.toLowerCase()));
+  // Longest name first so "Ho Chi Minh City" wins over shorter city substrings.
+  const ordered = [...DESTINATIONS].sort((a, b) => b.city.length - a.city.length);
+  return ordered.find((d) => {
+    const name = d.city.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (AMBIGUOUS_CITY_WORDS.has(d.city.toLowerCase())) {
+      return new RegExp(`\\b(?:to|in|visit|from|via|near|at)\\s+${name}\\b`, "i").test(lower);
+    }
+    return new RegExp(`\\b${name}\\b`, "i").test(lower);
+  });
 }
 
 export function getCityInfo(country: string, city: string): CityInfo {
