@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import PocketBase from "pocketbase";
 import { AUTH_COOKIE, OAUTH_COOKIE, getPocketBaseUrl } from "@/lib/auth";
+import { publicOrigin } from "@/lib/request-origin";
 
 type OAuthState = {
   state: string;
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
   const oauth = parseOAuthState(request.cookies.get(OAUTH_COOKIE)?.value);
   const code = request.nextUrl.searchParams.get("code");
   const state = request.nextUrl.searchParams.get("state");
-  const origin = request.nextUrl.origin;
+  const origin = publicOrigin(request);
 
   const redirectToLogin = (error: string) =>
     NextResponse.redirect(new URL(`/login?error=${error}`, origin));
