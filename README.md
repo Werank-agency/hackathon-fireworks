@@ -1,6 +1,4 @@
-<div align="center">
-
-<img src="docs/hero.png" alt="Doablely — AI budget-first travel planner" width="680" />
+![Doablely — AI budget-first travel planner](docs/hero.png)
 
 # ✈️ Doablely
 
@@ -15,8 +13,6 @@ hands you a complete plan with one clear total. Change your mind? Just ask.
 [![Built with Cursor](https://img.shields.io/badge/🤖_Built_with-Cursor-33454d?style=for-the-badge)](https://cursor.com)
 
 `Next.js 16` · `Fireworks AI` · `PocketBase` · `TypeScript` · `Docker`
-
-</div>
 
 ---
 
@@ -46,7 +42,7 @@ the plan to your budget.
 ## 🧠 Powered by Fireworks AI
 
 Doablely's agent runs on **Fireworks** via `@ai-sdk/fireworks`, using
-**`accounts/fireworks/models/deepseek-v4p1-flash`** (configurable with `FIREWORKS_MODEL`).
+`accounts/fireworks/models/deepseek-v4p1-flash` (configurable with `FIREWORKS_MODEL`).
 
 The model drives a tool-calling agent with six tools:
 
@@ -90,12 +86,12 @@ interests ("camels") — then streams its research steps into the chat as it wor
 ```
 
 - **Inventory gateway** — one REST gateway (`INVENTORY_URL` + `INVENTORY_KEY`) serving
-  `/flights/search`, `/hotels/search|offers`, `/cars/search`, `/klook/search` and more.
-  Results are cached (with single-flight) and converted to USD.
+`/flights/search`, `/hotels/search|offers`, `/cars/search`, `/klook/search` and more.
+Results are cached (with single-flight) and converted to USD.
 - **PocketBase** — Google OAuth sign-in, `journeys` (chat + plan persistence) and `bookings`
-  (demo checkout) collections, plus realtime SSE updates through `/api/realtime`.
+(demo checkout) collections, plus realtime SSE updates through `/api/realtime`.
 - **Journey engine** — deterministic planner that builds the four trip parts, fits picks to
-  budget, and routes airport transfers when the stay or flight changes.
+budget, and routes airport transfers when the stay or flight changes.
 
 ## 🚀 Getting started
 
@@ -132,10 +128,33 @@ Open [http://localhost:3000](http://localhost:3000) and click **"Try the real ap
 
 > Never commit real keys. `.env*` is git-ignored; `.env.example` documents the shape.
 
-### Production build
+### 🐳 Run with Docker
 
-The app ships with a `Dockerfile` (multi-stage, Next.js standalone output) and deploys to
-Dokploy. For Cloudflare Workers, `npm run cf:build && npm run cf:deploy` uses OpenNext.
+The repo ships with a multi-stage [`Dockerfile`](Dockerfile) (Node 24, Next.js **standalone**
+output) and a [`.dockerignore`](.dockerignore). Pass your env vars at run time — never bake
+secrets into the image.
+
+```bash
+# Build the image
+docker build -t doablely .
+
+# Run it (swap in your own values)
+docker run -d --name doablely -p 3000:3000 \
+  -e POCKETBASE_URL=http://your-pocketbase-host \
+  -e NEXT_PUBLIC_POCKETBASE_URL=http://your-pocketbase-host \
+  -e FIREWORKS_API_KEY=your-fireworks-key \
+  -e INVENTORY_KEY=your-inventory-key \
+  -e INVENTORY_URL=https://your-inventory-gateway \
+  doablely
+```
+
+Open [http://localhost:3000](http://localhost:3000). On **Dokploy / any Docker host**, create
+an app from this GitHub repo, pick the **Dockerfile** build type, add the environment
+variables above, and point your domain at port `3000` (HTTPS via Let's Encrypt).
+
+For **Cloudflare Workers**, `npm run cf:build && npm run cf:deploy` uses OpenNext instead.
+
+### Production build (without Docker)
 
 ```bash
 npm run build      # production build (standalone)
@@ -159,18 +178,19 @@ Other things it handles: *"change my budget to 600"*, *"other stays with a swimm
 ## ⚠️ Error handling & limitations
 
 - **Graceful fallbacks** — if a live suite (flights/stays/cars/activities) fails, is
-  rate-limited or returns nothing, that part falls back to clearly-labelled illustrative
-  options instead of breaking the plan.
+rate-limited or returns nothing, that part falls back to clearly-labelled illustrative
+options instead of breaking the plan.
 - **Budget is a ceiling** — options are filtered server-side by budget and the plan always
-  shows how much is left under the cap.
+shows how much is left under the cap.
 - **Demo checkout** — payments are simulated for the hackathon (test card `4242…`, only the
-  last 4 digits are stored). No real charge is made; booking confirmations and tickets are
-  generated locally.
+last 4 digits are stored). No real charge is made; booking confirmations and tickets are
+generated locally.
 - **Demo currency rates** — non-USD prices are converted with fixed demo rates.
 
 ## 🔮 Future improvements
 
 - More flight/hotel providers and flexible-date search
+- Partnership with more providers
 - Real payment processing and provider-side booking
 - Multi-city and group trip planning
 - Personalised recommendations from past journeys
@@ -185,6 +205,4 @@ Other things it handles: *"change my budget to 600"*, *"other stays with a swimm
 
 ---
 
-<div align="center">
-<sub>Built with 🔥 for the Fireworks Ultra-fast Buildathon · Powered by <a href="https://doablely.com">doablely.com</a></sub>
-</div>
+Built with 🔥 for the Fireworks Ultra-fast Buildathon · Powered by [doablely.com](https://doablely.com)
